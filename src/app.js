@@ -267,7 +267,7 @@ function loadData() {
   try {
     const data = JSON.parse(raw);
     tasks = Array.isArray(data.tasks) ? data.tasks.map(normalizeTask) : [];
-    points = Number(data.points) || 0;
+    points = Number(data.points ?? data.totalXp) || 0;
     level = calculateLevel(points);
     streak = normalizeStreak(data.streak);
     if (!streak.count && typeof data.lastCompletionDate === "string") {
@@ -297,7 +297,7 @@ function normalizeTask(task) {
 }
 
 function saveData() {
-  const data = { tasks, points, level, streak, dailyQuest };
+  const data = { tasks, points, totalXp: points, level, streak, dailyQuest };
   localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
 }
 
