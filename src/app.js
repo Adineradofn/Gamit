@@ -1,6 +1,7 @@
 ﻿const STORAGE_KEY = "gamit-data";
 const SOUND_PREF_KEY = "gamit-sound-enabled";
 const LANG_KEY = "gamit-lang";
+const THEME_KEY = "gamit-theme";
 const POINTS_PER_LEVEL = 100;
 const REMINDER_CHECK_MS = 15000;
 const DAY_MS = 86400000;
@@ -268,6 +269,59 @@ function loadLanguage() {
 
 function saveLanguage() {
   localStorage.setItem(LANG_KEY, currentLang);
+}
+
+function getSystemTheme() {
+  return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+function getStoredTheme() {
+  const saved = localStorage.getItem(THEME_KEY);
+  return saved === "dark" || saved === "light" ? saved : null;
+}
+
+function applyTheme(theme) {
+  const root = document.documentElement;
+  if (theme === "dark" || theme === "light") {
+    root.setAttribute("data-theme", theme);
+  } else {
+    root.removeAttribute("data-theme");
+  }
+  syncThemeToggle();
+}
+
+function syncThemeToggle() {
+  const button = document.getElementById("theme-toggle");
+  if (!button) return;
+  const activeTheme = document.documentElement.getAttribute("data-theme") || getSystemTheme();
+  const isDark = activeTheme === "dark";
+  const label = isDark ? "Switch to light mode" : "Switch to dark mode";
+  button.setAttribute("aria-label", label);
+  button.setAttribute("title", label);
+  button.setAttribute("aria-pressed", String(isDark));
+}
+
+function initTheme() {
+  applyTheme(getStoredTheme());
+  const media = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+  if (!media) return;
+  const onChange = () => {
+    if (!getStoredTheme()) {
+      syncThemeToggle();
+    }
+  };
+  if (typeof media.addEventListener === "function") {
+    media.addEventListener("change", onChange);
+  } else if (typeof media.addListener === "function") {
+    media.addListener(onChange);
+  }
+}
+
+function handleThemeToggle() {
+  const current = document.documentElement.getAttribute("data-theme") || getSystemTheme();
+  const next = current === "dark" ? "light" : "dark";
+  localStorage.setItem(THEME_KEY, next);
+  applyTheme(next);
 }
 
 function loadData() {
@@ -935,6 +989,7 @@ function startReminderLoop() {
 }
 
 function init() {
+  initTheme();
   loadLanguage();
   loadData();
   restoreSoundPreference();
@@ -955,6 +1010,11 @@ function init() {
     langSelect.addEventListener("change", handleLanguageChange);
   }
 
+  const themeToggle = document.getElementById("theme-toggle");
+  if (themeToggle) {
+    themeToggle.addEventListener("click", handleThemeToggle);
+  }
+
   applyLanguage();
   updateScheduleFields();
   render();
@@ -963,4 +1023,7 @@ function init() {
 }
 
 document.addEventListener("DOMContentLoaded", init);
+
+
+
 

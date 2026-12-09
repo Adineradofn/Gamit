@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="theme-color" content="#fff8ef" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#171321" media="(prefers-color-scheme: dark)" />
   <title>Gamit - Task Manager</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -25,13 +28,30 @@
           <h1><span class="brand-icon">🎮</span> Gamit</h1>
           <p id="app-subtitle" class="subtitle">Simple Gamified Task Management</p>
         </div>
-        <label class="lang-switch" for="language-select">
-          <span id="language-label">Language</span>
-          <select id="language-select">
-            <option value="en">English</option>
-            <option value="id">Bahasa Indonesia</option>
-          </select>
-        </label>
+        <div class="header-actions">
+          <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Switch to dark mode" title="Toggle theme">
+            <svg class="bulb-icon bulb-on" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
+              <path d="M9 21h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+              <path d="M10 17h4v2a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1v-2Z" fill="currentColor" opacity=".25" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+              <path d="M12 3a6 6 0 0 0-3.46 10.92c.83.6 1.46 1.38 1.46 2.33V17h4v-.75c0-.95.63-1.73 1.46-2.33A6 6 0 0 0 12 3Z" fill="currentColor" fill-opacity=".22" stroke="currentColor" stroke-width="1.8"/>
+              <path d="M9.5 10.5 11 12l3.5-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M12 1v1.5M4.2 4.2l1.1 1.1M1 12h1.5M20 12h1.5M18.7 4.2l-1.1 1.1" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+            </svg>
+            <svg class="bulb-icon bulb-off" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
+              <path d="M9 21h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+              <path d="M10 17h4v2a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1v-2Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+              <path d="M12 3a6 6 0 0 0-3.46 10.92c.83.6 1.46 1.38 1.46 2.33V17h4v-.75c0-.95.63-1.73 1.46-2.33A6 6 0 0 0 12 3Z" fill="none" stroke="currentColor" stroke-width="1.8"/>
+              <path d="M9 9.5h6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+          </button>
+          <label class="lang-switch" for="language-select">
+            <span id="language-label">Language</span>
+            <select id="language-select">
+              <option value="en">English</option>
+              <option value="id">Bahasa Indonesia</option>
+            </select>
+          </label>
+        </div>
       </div>
     </header>
 
@@ -159,3 +179,5 @@
   <script src="./src/app.js"></script>
 </body>
 </html>
+
+

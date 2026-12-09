@@ -11,6 +11,7 @@ A simple gamified task management web app (static HTML/CSS/JS).
 - Daily quest: complete 3 tasks today to claim bonus XP (+30 XP).
 - Scheduled task reminders: asks for browser notification permission and shows an in-app alarm banner/sound when a task is due.
 - Language switch (English / Bahasa Indonesia) with saved preference.
+- Theme mode: follows device dark/light by default, with a bulb icon toggle (light = on, dark = off) and saved preference.
 - Playful arcade UI refresh: decorative background, richer stat/quest cards, and micro-interactions (staggered reveal, task enter/complete/delete animations, XP float, progress pulse, confetti on level-up/quest bonus).
 - Motion respects `prefers-reduced-motion`.
 - Task and progress data persisted in browser `localStorage`.
@@ -40,3 +41,4 @@ This project is a static web app (no package manager or build step).
 2. Open `index.html` in a web browser.
 
 > Note: Browser notification reminders work when the page is allowed to show notifications.
+
