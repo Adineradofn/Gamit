@@ -7,6 +7,7 @@
 3. Masuk ke folder tujuan.
 4. Baca `FUNCTIONS.md` di folder tersebut.
 5. Kerjakan file tujuan.
+6. buatkan file dan folder jika diminta bukan di chat ditulisnya
 
 ## Aturan Update
 
