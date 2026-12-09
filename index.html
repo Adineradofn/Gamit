@@ -6,7 +6,13 @@
   <meta name="color-scheme" content="light dark" />
   <meta name="theme-color" content="#fff8ef" media="(prefers-color-scheme: light)" />
   <meta name="theme-color" content="#171321" media="(prefers-color-scheme: dark)" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Gamit" />
   <title>Gamit - Task Manager</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./src/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./src/icon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
@@ -108,6 +114,19 @@
     </section>
 
     <div id="alarm-banner" class="alarm-banner hidden" role="status" aria-live="polite"></div>
+    <div id="reminder-status" class="reminder-status reveal" style="--delay: 315ms" aria-live="polite">
+      <div class="reminder-status-main">
+        <span class="reminder-status-icon" aria-hidden="true">🔔</span>
+        <div>
+          <p id="reminder-status-title" class="reminder-status-title">Reminders</p>
+          <p id="reminder-status-text" class="reminder-status-text">Checking notification support...</p>
+        </div>
+      </div>
+      <div class="reminder-status-actions">
+        <button type="button" id="enable-reminders-btn" class="btn-secondary">Enable reminders</button>
+        <button type="button" id="test-sound-btn" class="btn-secondary btn-secondary-ghost">Test sound</button>
+      </div>
+    </div>
 
     <section class="task-input reveal" aria-label="Add task" style="--delay: 350ms">
       <form id="task-form" class="task-form">

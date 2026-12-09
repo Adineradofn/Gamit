@@ -686,6 +686,76 @@ select {
   margin-top: 10px;
 }
 
+/* Reminder status */
+.reminder-status {
+  margin: 0 0 14px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--card-solid);
+  border: 2px solid var(--border);
+  box-shadow: var(--shadow-soft);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.reminder-status-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+.reminder-status-icon { font-size: 1.1rem; line-height: 1.2; }
+.reminder-status-title {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: var(--text);
+}
+.reminder-status-text {
+  margin: 3px 0 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+  line-height: 1.45;
+}
+.reminder-status-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.btn-secondary {
+  border: 2px solid var(--border);
+  background: var(--input-bg);
+  color: var(--text);
+  border-radius: 12px;
+  padding: 9px 12px;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+  min-height: 40px;
+  transition: transform var(--transition), box-shadow var(--transition), border-color var(--transition), background-color var(--transition);
+}
+.btn-secondary:hover {
+  transform: translateY(-1px);
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-soft);
+}
+.btn-secondary:active { transform: translateY(0); }
+.btn-secondary-ghost {
+  background: transparent;
+}
+.reminder-status[data-tone="ok"] { border-color: #b7e4c7; }
+.reminder-status[data-tone="warn"] { border-color: var(--warn-border); }
+.reminder-status[data-tone="error"] { border-color: #f2b8b5; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .reminder-status[data-tone="ok"] { border-color: #2e6a5a; }
+  :root:not([data-theme="light"]) .reminder-status[data-tone="error"] { border-color: #7a3a42; }
+}
+:root[data-theme="dark"] .reminder-status[data-tone="ok"] { border-color: #2e6a5a; }
+:root[data-theme="dark"] .reminder-status[data-tone="error"] { border-color: #7a3a42; }
+
 /* Alarm banner */
 .alarm-banner {
   margin: 0 0 16px;

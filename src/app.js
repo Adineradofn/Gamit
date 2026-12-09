@@ -2,11 +2,13 @@
 const SOUND_PREF_KEY = "gamit-sound-enabled";
 const LANG_KEY = "gamit-lang";
 const THEME_KEY = "gamit-theme";
+const PUSH_SUB_KEY = "gamit-push-subscription";
 const POINTS_PER_LEVEL = 100;
 const REMINDER_CHECK_MS = 15000;
 const DAY_MS = 86400000;
 const DAILY_QUEST_TARGET = 3;
 const DAILY_QUEST_BONUS_XP = 30;
+const PUSH_PUBLIC_KEY = ""; // Set VAPID public key (base64url) from your push backend.
 
 const TASK_TYPES = {
   quick: { xp: 10 },
@@ -46,7 +48,7 @@ const I18N = {
     pickTime: "Pick time",
     date: "Date",
     time: "Time",
-    scheduleNote: "When you add a scheduled task, the browser will ask for notification permission for reminders.",
+    scheduleNote: "On iPhone (Safari/iOS 16.4+), add Gamit to Home Screen for notifications. Background alerts need a push server (see README).",
     add: "Add",
     taskList: "Task List",
     empty: "No tasks yet. Add your first task!",
@@ -58,6 +60,21 @@ const I18N = {
     itsTime: "it's time",
     reminderBody: (when) => (when ? `Time: ${when}` : "Time to do this task."),
     reminderBanner: (title, when) => `Time: ${title}${when ? ` (${when})` : ""}`,
+    remindersTitle: "Reminders",
+    reminderEnable: "Enable reminders",
+    reminderTestSound: "Test sound",
+    reminderChecking: "Checking notification support...",
+    reminderUnsupported: "Notifications are not supported in this browser mode.",
+    reminderIosInstall: "On iPhone, use Safari and Add to Home Screen, then open Gamit from the Home Screen icon to allow notifications.",
+    reminderBlocked: "Notifications are blocked. Allow them in browser/iOS settings.",
+    reminderReady: "Notifications are enabled. Keep Gamit open for sound alerts.",
+    reminderReadyPush: "Notifications and push are enabled. Background reminders can work when your push server sends them.",
+    reminderReadyNoPush: "Notifications are enabled. Background alerts need a push server (not included in this static app).",
+    reminderNeedsPermission: "Tap Enable reminders to allow notifications and sound.",
+    reminderPermissionDenied: "Notification permission was not granted.",
+    reminderSoundUnlocked: "Sound enabled.",
+    reminderSoundBlocked: "Sound couldn't start. Tap again or check silent mode.",
+    reminderPushSubscribed: "Push subscription saved on this device (send it to your backend).",
     rewardsTitle: "Level rewards",
     rewardsSubtitle: "Set your own reward for any level you choose.",
     rewardLevelLabel: "At level",
@@ -110,7 +127,7 @@ const I18N = {
     pickTime: "Pilih waktu",
     date: "Hari/Tanggal",
     time: "Jam",
-    scheduleNote: "Saat task terjadwal ditambah, browser akan meminta izin notifikasi untuk pengingat.",
+    scheduleNote: "Di iPhone (Safari/iOS 16.4+), tambah Gamit ke Layar Utama agar notifikasi bisa diizinkan. Notif saat app tertutup butuh server push (lihat README).",
     add: "Tambah",
     taskList: "Daftar Task",
     empty: "Belum ada task. Tambahkan task pertamamu!",
@@ -122,6 +139,21 @@ const I18N = {
     itsTime: "waktunya tiba",
     reminderBody: (when) => (when ? `Waktunya: ${when}` : "Waktunya mengerjakan task ini."),
     reminderBanner: (title, when) => `Waktunya: ${title}${when ? ` (${when})` : ""}`,
+    remindersTitle: "Pengingat",
+    reminderEnable: "Aktifkan pengingat",
+    reminderTestSound: "Tes suara",
+    reminderChecking: "Mengecek dukungan notifikasi...",
+    reminderUnsupported: "Notifikasi tidak didukung di mode browser ini.",
+    reminderIosInstall: "Di iPhone, pakai Safari lalu Tambah ke Layar Utama, lalu buka Gamit dari ikon Home Screen agar notifikasi bisa diizinkan.",
+    reminderBlocked: "Notifikasi diblokir. Izinkan di pengaturan browser/iOS.",
+    reminderReady: "Notifikasi aktif. Biarkan Gamit terbuka untuk alarm suara.",
+    reminderReadyPush: "Notifikasi dan push aktif. Pengingat saat app tertutup bisa jalan jika server push mengirimnya.",
+    reminderReadyNoPush: "Notifikasi aktif. Pengingat saat app tertutup butuh server push (belum ada di app statis ini).",
+    reminderNeedsPermission: "Ketuk Aktifkan pengingat untuk memberi izin notifikasi dan suara.",
+    reminderPermissionDenied: "Izin notifikasi tidak diberikan.",
+    reminderSoundUnlocked: "Suara diaktifkan.",
+    reminderSoundBlocked: "Suara tidak bisa diputar. Coba lagi atau cek mode senyap.",
+    reminderPushSubscribed: "Langganan push tersimpan di perangkat ini (kirim ke backend Anda).",
     rewardsTitle: "Hadiah level",
     rewardsSubtitle: "Atur hadiahmu sendiri untuk level berapa pun yang kamu pilih.",
     rewardLevelLabel: "Di level",
@@ -1018,7 +1050,7 @@ function showAlarmBanner(message) {
 }
 
 async function requestNotificationPermission() {
-  if (!("Notification" in window)) return "unsupported";
+  if (!notificationsSupported()) return "unsupported";
   if (Notification.permission === "granted" || Notification.permission === "denied") {
     return Notification.permission;
   }
@@ -1030,11 +1062,45 @@ async function requestNotificationPermission() {
 }
 
 async function ensureReminderPermission() {
-  await requestNotificationPermission();
+  const lang = t();
+  if (isIosDevice() && !isStandaloneMode()) {
+    setReminderStatus(lang.reminderIosInstall, "warn");
+  }
+
+  const permission = await requestNotificationPermission();
   try {
     await unlockAudio();
+    setReminderStatus(lang.reminderSoundUnlocked, "ok");
   } catch (error) {
     soundEnabled = false;
+  }
+
+  if (permission === "granted") {
+    await registerServiceWorker();
+    const pushResult = await subscribePushIfConfigured();
+    await syncPushSchedules();
+    if (pushResult.ok) {
+      setReminderStatus(lang.reminderPushSubscribed, "ok");
+    }
+  } else if (permission === "denied" || permission === "unsupported") {
+    setReminderStatus(permission === "denied" ? lang.reminderBlocked : (isIosDevice() ? lang.reminderIosInstall : lang.reminderUnsupported), "warn");
+  }
+
+  await refreshReminderStatus();
+  return permission;
+}
+
+async function handleEnableReminders() {
+  await ensureReminderPermission();
+}
+
+async function handleTestSound() {
+  try {
+    await unlockAudio();
+    playAlarmTone();
+    setReminderStatus(t().reminderSoundUnlocked, "ok");
+  } catch (error) {
+    setReminderStatus(t().reminderSoundBlocked, "error");
   }
 }
 
@@ -1042,14 +1108,202 @@ function restoreSoundPreference() {
   soundEnabled = localStorage.getItem(SOUND_PREF_KEY) === "1";
 }
 
-function showSystemNotification(task) {
-  if (!("Notification" in window)) return false;
+function isStandaloneMode() {
+  return Boolean(
+    (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
+    window.navigator.standalone
+  );
+}
+
+function isIosDevice() {
+  return /iphone|ipad|ipod/i.test(window.navigator.userAgent || "");
+}
+
+function notificationsSupported() {
+  return "Notification" in window;
+}
+
+async function getServiceWorkerRegistration() {
+  if (!("serviceWorker" in navigator)) return null;
+  try {
+    return await navigator.serviceWorker.getRegistration("./");
+  } catch (error) {
+    return null;
+  }
+}
+
+async function registerServiceWorker() {
+  if (!("serviceWorker" in navigator)) return null;
+  try {
+    const reg = await navigator.serviceWorker.register("./sw.js", { scope: "./" });
+    return reg;
+  } catch (error) {
+    return null;
+  }
+}
+
+function getPushConfig() {
+  const endpoint = (localStorage.getItem("gamit-push-endpoint") || "").trim();
+  const publicKey = (localStorage.getItem("gamit-push-public-key") || PUSH_PUBLIC_KEY || "").trim();
+  return { endpoint, publicKey };
+}
+
+function urlBase64ToUint8Array(base64String) {
+  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const raw = atob(base64);
+  const out = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i += 1) out[i] = raw.charCodeAt(i);
+  return out;
+}
+
+async function getPushSubscription() {
+  const reg = await getServiceWorkerRegistration();
+  if (!reg || !reg.pushManager) return null;
+  try {
+    return await reg.pushManager.getSubscription();
+  } catch (error) {
+    return null;
+  }
+}
+
+async function subscribePushIfConfigured() {
+  const { endpoint, publicKey } = getPushConfig();
+  if (!endpoint || !publicKey) return { ok: false, reason: "missing-config" };
+  const reg = await registerServiceWorker();
+  if (!reg || !reg.pushManager) return { ok: false, reason: "no-push-manager" };
+  let sub = null;
+  try {
+    sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(publicKey),
+      });
+    }
+  } catch (error) {
+    return { ok: false, reason: "subscribe-failed" };
+  }
+
+  try {
+    localStorage.setItem(PUSH_SUB_KEY, JSON.stringify(sub));
+  } catch (error) {
+    // ignore storage failure
+  }
+
+  try {
+    await fetch(endpoint.replace(/\/$/, "") + "/subscribe", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ subscription: sub, schedules: getPendingSchedules() }),
+    });
+  } catch (error) {
+    // Keep local subscription; server can be synced later.
+  }
+  return { ok: true, subscription: sub };
+}
+
+function getPendingSchedules() {
+  const now = Date.now();
+  return tasks
+    .filter((task) => !task.completed && task.scheduledAt)
+    .map((task) => ({ id: task.id, title: task.title, scheduledAt: task.scheduledAt }))
+    .filter((task) => {
+      const ms = new Date(task.scheduledAt).getTime();
+      return !Number.isNaN(ms) && ms > now;
+    });
+}
+
+async function syncPushSchedules() {
+  const { endpoint } = getPushConfig();
+  if (!endpoint) return;
+  const sub = await getPushSubscription();
+  if (!sub) return;
+  try {
+    await fetch(endpoint.replace(/\/$/, "") + "/schedule", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ subscription: sub, schedules: getPendingSchedules() }),
+    });
+  } catch (error) {
+    // best effort
+  }
+}
+
+function getReminderUi() {
+  return {
+    wrap: document.getElementById("reminder-status"),
+    text: document.getElementById("reminder-status-text"),
+    title: document.getElementById("reminder-status-title"),
+    enableBtn: document.getElementById("enable-reminders-btn"),
+    soundBtn: document.getElementById("test-sound-btn"),
+  };
+}
+
+function setReminderStatus(message, tone) {
+  const ui = getReminderUi();
+  if (ui.text) ui.text.textContent = message;
+  if (ui.wrap) ui.wrap.dataset.tone = tone || "info";
+}
+
+async function refreshReminderStatus() {
+  const lang = t();
+  const ui = getReminderUi();
+  if (ui.title) ui.title.textContent = lang.remindersTitle;
+  if (ui.enableBtn) ui.enableBtn.textContent = lang.reminderEnable;
+  if (ui.soundBtn) ui.soundBtn.textContent = lang.reminderTestSound;
+
+  if (!notificationsSupported()) {
+    if (isIosDevice() && !isStandaloneMode()) {
+      setReminderStatus(lang.reminderIosInstall, "warn");
+    } else {
+      setReminderStatus(lang.reminderUnsupported, "warn");
+    }
+    return;
+  }
+
+  const permission = Notification.permission;
+  if (permission === "denied") {
+    setReminderStatus(lang.reminderBlocked, "error");
+    return;
+  }
+  if (permission !== "granted") {
+    setReminderStatus(lang.reminderNeedsPermission, "warn");
+    return;
+  }
+
+  const sub = await getPushSubscription();
+  const { endpoint, publicKey } = getPushConfig();
+  if (sub && endpoint && publicKey) {
+    setReminderStatus(lang.reminderReadyPush, "ok");
+  } else if (endpoint && publicKey) {
+    setReminderStatus(lang.reminderReadyNoPush + " (" + lang.reminderEnable + ")", "warn");
+  } else {
+    setReminderStatus(lang.reminderReadyNoPush, "ok");
+  }
+}
+
+async function showSystemNotification(task) {
+  if (!notificationsSupported()) return false;
   if (Notification.permission !== "granted") return false;
 
   const when = formatScheduledAt(task.scheduledAt);
   const body = t().reminderBody(when);
+  const title = task.title;
+  const options = { body, tag: `gamit-task-${task.id}`, icon: "./src/icon.svg", badge: "./src/icon.svg" };
+
   try {
-    const notif = new Notification(task.title, { body, tag: `gamit-task-${task.id}` });
+    const reg = await getServiceWorkerRegistration();
+    if (reg && typeof reg.showNotification === "function") {
+      await reg.showNotification(title, options);
+      return true;
+    }
+  } catch (error) {
+    // fallback below
+  }
+
+  try {
+    const notif = new Notification(title, { body, tag: `gamit-task-${task.id}` });
     notif.onclick = () => {
       window.focus();
       notif.close();
@@ -1157,6 +1411,11 @@ function applyLanguage() {
   if (rewardTitleInput) rewardTitleInput.placeholder = lang.rewardTitlePlaceholder;
   const rewardClose = document.getElementById("reward-dialog-close");
   if (rewardClose) rewardClose.setAttribute("aria-label", currentLang === "id" ? "Tutup" : "Close");
+
+  setText("reminder-status-title", lang.remindersTitle);
+  setText("enable-reminders-btn", lang.reminderEnable);
+  setText("test-sound-btn", lang.reminderTestSound);
+  refreshReminderStatus();
 }
 
 function render() {
@@ -1371,6 +1630,7 @@ async function handleAddTask(event) {
     dateInput.value = "";
     timeInput.value = "";
     setTimeWheelValue(getCurrentTimeHHMM(), "auto");
+    syncPushSchedules();
   }
   input.focus();
 }
@@ -1463,6 +1723,15 @@ function init() {
     rewardForm.addEventListener("submit", handleRewardFormSubmit);
   }
 
+  const enableRemindersBtn = document.getElementById("enable-reminders-btn");
+  if (enableRemindersBtn) {
+    enableRemindersBtn.addEventListener("click", handleEnableReminders);
+  }
+  const testSoundBtn = document.getElementById("test-sound-btn");
+  if (testSoundBtn) {
+    testSoundBtn.addEventListener("click", handleTestSound);
+  }
+
   const rewardList = document.getElementById("reward-list");
   if (rewardList) {
     rewardList.addEventListener("click", (event) => {
@@ -1479,8 +1748,10 @@ function init() {
   updateScheduleFields();
   render();
   renderRewards();
+  registerServiceWorker().then(() => refreshReminderStatus());
   startReminderLoop();
   checkDueReminders();
+  syncPushSchedules();
 }
 
 document.addEventListener("DOMContentLoaded", init);
