@@ -5,6 +5,7 @@ const TASK_TYPES = {
   main: { xp: 20 },
   focus: { xp: 40 },
 };
+const DAY_MS = 86400000;
 
 function listTasks() {
   return tasks;
@@ -19,6 +20,57 @@ function buildScheduledAt(dateValue, timeValue) {
 
 function normalizeDifficulty(value) {
   return Object.prototype.hasOwnProperty.call(TASK_TYPES, value) ? value : "quick";
+}
+
+function getDateKey(value = new Date()) {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function parseDateKey(key) {
+  if (typeof key !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(key)) return null;
+  const [year, month, day] = key.split("-").map(Number);
+  const date = new Date(year, month - 1, day);
+  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) {
+    return null;
+  }
+  return date;
+}
+
+function getDayDiff(fromKey, toKey) {
+  const from = parseDateKey(fromKey);
+  const to = parseDateKey(toKey);
+  if (!from || !to) return null;
+  return Math.round((to.getTime() - from.getTime()) / DAY_MS);
+}
+
+function getStreakStatus(streak, referenceDate = new Date()) {
+  const count = Math.max(0, Math.floor(Number(streak && streak.count) || 0));
+  const lastCompletedDate = parseDateKey(streak && streak.lastCompletedDate) ? streak.lastCompletedDate : null;
+  if (!count || !lastCompletedDate) {
+    return { count: 0, lastCompletedDate: null, isActiveToday: false };
+  }
+  const todayKey = getDateKey(referenceDate);
+  const diff = getDayDiff(lastCompletedDate, todayKey);
+  if (diff === 0) return { count, lastCompletedDate, isActiveToday: true };
+  if (diff === 1) return { count, lastCompletedDate, isActiveToday: false };
+  return { count: 0, lastCompletedDate: null, isActiveToday: false };
+}
+
+function recordCompletion(streak, referenceDate = new Date()) {
+  const todayKey = getDateKey(referenceDate);
+  const current = getStreakStatus(streak, referenceDate);
+  if (current.lastCompletedDate === todayKey) {
+    return { count: current.count, lastCompletedDate: current.lastCompletedDate };
+  }
+  if (current.lastCompletedDate && getDayDiff(current.lastCompletedDate, todayKey) === 1) {
+    return { count: current.count + 1, lastCompletedDate: todayKey };
+  }
+  return { count: 1, lastCompletedDate: todayKey };
 }
 
 function createTask(title, options = {}) {
@@ -47,6 +99,7 @@ function createTask(title, options = {}) {
     id: Date.now().toString(),
     title: trimmedTitle,
     completed: false,
+    completedAt: null,
     scheduledAt,
     difficulty,
     xp: TASK_TYPES[difficulty].xp,
@@ -56,13 +109,18 @@ function createTask(title, options = {}) {
   return { task };
 }
 
-function completeTask(id) {
+function completeTask(id, options = {}) {
   const task = tasks.find((item) => item.id === id);
   if (!task) {
     return { error: "Task not found" };
   }
 
-  task.completed = true;
+  if (!task.completed) {
+    task.completed = true;
+    const completedDate = options.completedAt ? new Date(options.completedAt) : new Date();
+    task.completedAt = Number.isNaN(completedDate.getTime()) ? new Date().toISOString() : completedDate.toISOString();
+  }
+
   return { task };
 }
 
@@ -70,4 +128,6 @@ module.exports = {
   listTasks,
   createTask,
   completeTask,
+  getStreakStatus,
+  recordCompletion,
 };

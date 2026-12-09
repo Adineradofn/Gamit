@@ -3,6 +3,7 @@ const SOUND_PREF_KEY = "gamit-sound-enabled";
 const LANG_KEY = "gamit-lang";
 const POINTS_PER_LEVEL = 100;
 const REMINDER_CHECK_MS = 15000;
+const DAY_MS = 86400000;
 
 const TASK_TYPES = {
   quick: { xp: 10 },
@@ -17,7 +18,12 @@ const I18N = {
     language: "Language",
     points: "Points",
     level: "Level",
+    streak: "Streak",
     xpProgress: (current, total, remaining, nextLevel) => `${current}/${total} XP • ${remaining} points to level ${nextLevel}`,
+    streakDays: (days) => `${days} day${days === 1 ? "" : "s"}`,
+    streakHintActive: "Done today. Keep it up!",
+    streakHintDone: (days) => `Active streak: ${days} day${days === 1 ? "" : "s"}.`,
+    streakHintIdle: "Complete a task today to start your streak.",
     taskPlaceholder: "Write a new task...",
     difficultyLabel: "Label / Difficulty",
     difficulty: {
@@ -50,7 +56,12 @@ const I18N = {
     language: "Bahasa",
     points: "Poin",
     level: "Level",
+    streak: "Streak",
     xpProgress: (current, total, remaining, nextLevel) => `${current}/${total} XP • ${remaining} poin lagi ke level ${nextLevel}`,
+    streakDays: (days) => `${days} hari`,
+    streakHintActive: "Sudah selesai hari ini. Pertahankan!",
+    streakHintDone: (days) => `Streak aktif: ${days} hari.`,
+    streakHintIdle: "Selesaikan satu task hari ini untuk mulai streak.",
     taskPlaceholder: "Tulis task baru...",
     difficultyLabel: "Label / Tingkat Kesulitan",
     difficulty: {
@@ -82,6 +93,7 @@ const I18N = {
 let tasks = [];
 let points = 0;
 let level = 1;
+let streak = { count: 0, lastCompletedDate: null };
 let soundEnabled = false;
 let audioContext = null;
 let reminderIntervalId = null;
@@ -89,6 +101,80 @@ let currentLang = "en";
 
 function t() {
   return I18N[currentLang] || I18N.en;
+}
+
+function getTodayDateKey(date = new Date()) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function parseDateKey(key) {
+  if (typeof key !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(key)) return null;
+  const [year, month, day] = key.split("-").map(Number);
+  const date = new Date(year, month - 1, day);
+  if (
+    date.getFullYear() !== year ||
+    date.getMonth() !== month - 1 ||
+    date.getDate() !== day
+  ) {
+    return null;
+  }
+  return date;
+}
+
+function getDayDiff(fromKey, toKey) {
+  const from = parseDateKey(fromKey);
+  const to = parseDateKey(toKey);
+  if (!from || !to) return null;
+  return Math.round((to.getTime() - from.getTime()) / DAY_MS);
+}
+
+function normalizeStreak(raw) {
+  const count = Math.max(0, Math.floor(Number(raw && raw.count) || 0));
+  const lastCompletedDate = parseDateKey(raw && raw.lastCompletedDate)
+    ? raw.lastCompletedDate
+    : null;
+  if (!count || !lastCompletedDate) {
+    return { count: 0, lastCompletedDate: null };
+  }
+  return { count, lastCompletedDate };
+}
+
+function getEffectiveStreak(referenceDate = new Date()) {
+  const safe = normalizeStreak(streak);
+  if (!safe.lastCompletedDate) return { count: 0, lastCompletedDate: null, isActiveToday: false };
+
+  const todayKey = getTodayDateKey(referenceDate);
+  const diff = getDayDiff(safe.lastCompletedDate, todayKey);
+  if (diff === 0) return { ...safe, isActiveToday: true };
+  if (diff === 1) return { ...safe, isActiveToday: false };
+  return { count: 0, lastCompletedDate: null, isActiveToday: false };
+}
+
+function syncStreak(referenceDate = new Date()) {
+  const effective = getEffectiveStreak(referenceDate);
+  const changed =
+    streak.count !== effective.count ||
+    streak.lastCompletedDate !== effective.lastCompletedDate;
+  streak = { count: effective.count, lastCompletedDate: effective.lastCompletedDate };
+  return changed;
+}
+
+function recordTaskCompletion(referenceDate = new Date()) {
+  const todayKey = getTodayDateKey(referenceDate);
+  const effective = getEffectiveStreak(referenceDate);
+  if (effective.lastCompletedDate === todayKey) {
+    streak = { count: effective.count, lastCompletedDate: effective.lastCompletedDate };
+    return false;
+  }
+  if (effective.lastCompletedDate && getDayDiff(effective.lastCompletedDate, todayKey) === 1) {
+    streak = { count: effective.count + 1, lastCompletedDate: todayKey };
+  } else {
+    streak = { count: 1, lastCompletedDate: todayKey };
+  }
+  return true;
 }
 
 function normalizeDifficulty(value) {
@@ -120,10 +206,16 @@ function loadData() {
     tasks = Array.isArray(data.tasks) ? data.tasks.map(normalizeTask) : [];
     points = Number(data.points) || 0;
     level = calculateLevel(points);
+    streak = normalizeStreak(data.streak);
+    if (!streak.count && typeof data.lastCompletionDate === "string") {
+      streak = normalizeStreak({ count: 1, lastCompletedDate: data.lastCompletionDate });
+    }
+    syncStreak();
   } catch (error) {
     tasks = [];
     points = 0;
     level = 1;
+    streak = { count: 0, lastCompletedDate: null };
   }
 }
 
@@ -139,7 +231,7 @@ function normalizeTask(task) {
 }
 
 function saveData() {
-  const data = { tasks, points, level };
+  const data = { tasks, points, level, streak };
   localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
 }
 
@@ -199,6 +291,7 @@ function completeTask(id) {
   task.completed = true;
   points += getTaskXp(task);
   level = calculateLevel(points);
+  recordTaskCompletion();
   saveData();
   render();
 }
@@ -374,6 +467,7 @@ function applyLanguage() {
   setText("language-label", lang.language);
   setText("points-label", lang.points);
   setText("level-label", lang.level);
+  setText("streak-label", lang.streak);
   setText("difficulty-label", lang.difficultyLabel);
   setText("add-mode-label", lang.addOption);
   setText("mode-direct-label", lang.direct);
@@ -408,6 +502,8 @@ function applyLanguage() {
 function render() {
   const pointsValue = document.getElementById("points-value");
   const levelValue = document.getElementById("level-value");
+  const streakValue = document.getElementById("streak-value");
+  const streakText = document.getElementById("streak-text");
   const xpFill = document.getElementById("xp-fill");
   const xpText = document.getElementById("xp-text");
   const taskList = document.getElementById("task-list");
@@ -416,6 +512,20 @@ function render() {
 
   pointsValue.textContent = String(points);
   levelValue.textContent = String(level);
+
+  const effectiveStreak = getEffectiveStreak();
+  if (streakValue) {
+    streakValue.textContent = lang.streakDays(effectiveStreak.count);
+  }
+  if (streakText) {
+    if (effectiveStreak.isActiveToday) {
+      streakText.textContent = lang.streakHintActive;
+    } else if (effectiveStreak.count > 0) {
+      streakText.textContent = lang.streakHintDone(effectiveStreak.count);
+    } else {
+      streakText.textContent = lang.streakHintIdle;
+    }
+  }
 
   const currentLevelPoints = points % POINTS_PER_LEVEL;
   const pointsToNextLevel = POINTS_PER_LEVEL - currentLevelPoints;
@@ -557,9 +667,21 @@ function handleLanguageChange(event) {
 
 function startReminderLoop() {
   if (reminderIntervalId) return;
-  reminderIntervalId = window.setInterval(checkDueReminders, REMINDER_CHECK_MS);
+  reminderIntervalId = window.setInterval(() => {
+    const changed = syncStreak();
+    if (changed) {
+      saveData();
+      render();
+    }
+    checkDueReminders();
+  }, REMINDER_CHECK_MS);
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) {
+      const changed = syncStreak();
+      if (changed) {
+        saveData();
+      }
+      render();
       checkDueReminders();
     }
   });
@@ -569,6 +691,9 @@ function init() {
   loadLanguage();
   loadData();
   restoreSoundPreference();
+  if (syncStreak()) {
+    saveData();
+  }
 
   const form = document.getElementById("task-form");
   form.addEventListener("submit", handleAddTask);
