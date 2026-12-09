@@ -1,5 +1,11 @@
 const tasks = [];
 
+const TASK_TYPES = {
+  quick: { xp: 10 },
+  main: { xp: 20 },
+  focus: { xp: 40 },
+};
+
 function listTasks() {
   return tasks;
 }
@@ -9,6 +15,10 @@ function buildScheduledAt(dateValue, timeValue) {
   const date = new Date(`${dateValue}T${timeValue}`);
   if (Number.isNaN(date.getTime())) return null;
   return date.toISOString();
+}
+
+function normalizeDifficulty(value) {
+  return Object.prototype.hasOwnProperty.call(TASK_TYPES, value) ? value : "quick";
 }
 
 function createTask(title, options = {}) {
@@ -31,11 +41,15 @@ function createTask(title, options = {}) {
     scheduledAt = parsed.toISOString();
   }
 
+  const difficulty = normalizeDifficulty(options && options.difficulty);
+
   const task = {
     id: Date.now().toString(),
     title: trimmedTitle,
     completed: false,
     scheduledAt,
+    difficulty,
+    xp: TASK_TYPES[difficulty].xp,
   };
 
   tasks.unshift(task);

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -9,73 +9,95 @@
 <body>
   <main class="app">
     <header class="app-header">
-      <h1>Gamit</h1>
-      <p class="subtitle">Gamified Task Management Sederhana</p>
+      <div class="header-top">
+        <div>
+          <h1>Gamit</h1>
+          <p id="app-subtitle" class="subtitle">Simple Gamified Task Management</p>
+        </div>
+        <label class="lang-switch" for="language-select">
+          <span id="language-label">Language</span>
+          <select id="language-select">
+            <option value="en">English</option>
+            <option value="id">Bahasa Indonesia</option>
+          </select>
+        </label>
+      </div>
     </header>
 
-    <section class="stats" aria-label="Statistik pemain">
+    <section class="stats" aria-label="Player stats">
       <div class="stat-card">
-        <span class="stat-label">Poin</span>
+        <span id="points-label" class="stat-label">Points</span>
         <strong id="points-value" class="stat-value">0</strong>
       </div>
       <div class="stat-card stat-card-level">
-        <span class="stat-label">Level</span>
+        <span id="level-label" class="stat-label">Level</span>
         <strong id="level-value" class="stat-value">1</strong>
-        <div class="xp-wrap" aria-label="Progress ke level berikutnya">
+        <div class="xp-wrap" aria-label="Progress to next level">
           <div class="xp-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
             <div id="xp-fill" class="xp-fill"></div>
           </div>
-          <p id="xp-text" class="xp-text">0/100 XP • 100 poin lagi ke level 2</p>
+          <p id="xp-text" class="xp-text">0/100 XP • 100 points to level 2</p>
         </div>
       </div>
     </section>
 
     <div id="alarm-banner" class="alarm-banner hidden" role="status" aria-live="polite"></div>
 
-    <section class="task-input" aria-label="Tambah task">
+    <section class="task-input" aria-label="Add task">
       <form id="task-form" class="task-form">
         <input
           id="task-title"
           type="text"
-          placeholder="Tulis task baru..."
+          placeholder="Write a new task..."
           maxlength="80"
           required
         />
 
-        <div class="add-mode" aria-label="Mode tambah task">
-          <span class="mode-label">Opsi tambah:</span>
+        <div class="task-meta-inputs">
+          <label class="field">
+            <span id="difficulty-label">Label / Difficulty</span>
+            <select id="task-difficulty">
+              <option value="quick">Quick (+10 XP)</option>
+              <option value="main">Main (+20 XP)</option>
+              <option value="focus">Focus (+40 XP)</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="add-mode" aria-label="Task add mode">
+          <span id="add-mode-label" class="mode-label">Add option:</span>
           <div class="mode-options">
             <label class="mode-option">
               <input type="radio" name="add-mode" value="direct" checked />
-              <span>Langsung</span>
+              <span id="mode-direct-label">Direct</span>
             </label>
             <label class="mode-option">
               <input type="radio" name="add-mode" value="scheduled" />
-              <span>Pilih waktu</span>
+              <span id="mode-scheduled-label">Pick time</span>
             </label>
           </div>
         </div>
 
-        <div id="schedule-fields" class="schedule-fields hidden" aria-label="Waktu task">
+        <div id="schedule-fields" class="schedule-fields hidden" aria-label="Task time">
           <label class="field">
-            <span>Hari/Tanggal</span>
+            <span id="date-label">Date</span>
             <input id="task-date" type="date" />
           </label>
           <label class="field">
-            <span>Jam</span>
+            <span id="time-label">Time</span>
             <input id="task-time" type="time" />
           </label>
-          <p class="schedule-note">Saat task terjadwal ditambah, browser akan meminta izin notifikasi untuk pengingat.</p>
+          <p id="schedule-note" class="schedule-note">When you add a scheduled task, the browser will ask for notification permission for reminders.</p>
         </div>
 
-        <button type="submit" id="submit-task">Tambah</button>
+        <button type="submit" id="submit-task">Add</button>
       </form>
     </section>
 
-    <section class="task-list-section" aria-label="Daftar task">
-      <h2>Daftar Task</h2>
+    <section class="task-list-section" aria-label="Task list">
+      <h2 id="task-list-title">Task List</h2>
       <ul id="task-list" class="task-list"></ul>
-      <p id="empty-state" class="empty-state">Belum ada task. Tambahkan task pertamamu!</p>
+      <p id="empty-state" class="empty-state">No tasks yet. Add your first task!</p>
     </section>
   </main>
 

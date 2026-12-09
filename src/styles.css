@@ -32,8 +32,14 @@ body {
 }
 
 .app-header {
-  text-align: center;
   margin-bottom: 24px;
+}
+
+.header-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
 }
 
 .app-header h1 {
@@ -44,6 +50,24 @@ body {
 .subtitle {
   margin: 8px 0 0;
   color: var(--muted);
+}
+
+.lang-switch {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 170px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.lang-switch select {
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--text);
+  font-size: 0.9rem;
 }
 
 .stats {
@@ -139,13 +163,15 @@ body {
 
 .task-form input[type="text"],
 .task-form input[type="date"],
-.task-form input[type="time"] {
+.task-form input[type="time"],
+.task-form select {
   width: 100%;
   padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
   font-size: 1rem;
   background: #fff;
+  color: var(--text);
 }
 
 .task-form button[type="submit"] {
@@ -161,6 +187,11 @@ body {
 
 .task-form button[type="submit"]:hover {
   background: var(--primary-dark);
+}
+
+.task-meta-inputs {
+  display: grid;
+  grid-template-columns: minmax(0, 240px);
 }
 
 .add-mode {
@@ -246,6 +277,13 @@ body {
   min-width: 0;
 }
 
+.task-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .task-title {
   display: block;
   word-break: break-word;
@@ -254,6 +292,46 @@ body {
 .task-title.completed {
   text-decoration: line-through;
   color: var(--muted);
+}
+
+.task-badges {
+  display: inline-flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.task-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  border: 1px solid transparent;
+}
+
+.task-badge.xp {
+  background: #eef2ff;
+  color: #4338ca;
+  border-color: #c7d2fe;
+}
+
+.task-badge.diff-quick {
+  background: #ecfeff;
+  color: #0f766e;
+  border-color: #99f6e4;
+}
+
+.task-badge.diff-main {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border-color: #bfdbfe;
+}
+
+.task-badge.diff-focus {
+  background: #fef2f2;
+  color: #b91c1c;
+  border-color: #fecaca;
 }
 
 .task-meta {
@@ -306,8 +384,21 @@ body {
 }
 
 @media (max-width: 560px) {
+  .header-top {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .lang-switch {
+    min-width: 0;
+  }
+
   .task-form button[type="submit"] {
     width: 100%;
+  }
+
+  .task-meta-inputs {
+    grid-template-columns: 1fr;
   }
 
   .schedule-fields {

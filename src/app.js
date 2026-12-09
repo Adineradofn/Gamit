@@ -1,8 +1,83 @@
 const STORAGE_KEY = "gamit-data";
 const SOUND_PREF_KEY = "gamit-sound-enabled";
-const POINTS_PER_TASK = 10;
+const LANG_KEY = "gamit-lang";
 const POINTS_PER_LEVEL = 100;
 const REMINDER_CHECK_MS = 15000;
+
+const TASK_TYPES = {
+  quick: { xp: 10 },
+  main: { xp: 20 },
+  focus: { xp: 40 },
+};
+
+const I18N = {
+  en: {
+    pageTitle: "Gamit - Task Manager",
+    subtitle: "Simple Gamified Task Management",
+    language: "Language",
+    points: "Points",
+    level: "Level",
+    xpProgress: (current, total, remaining, nextLevel) => `${current}/${total} XP • ${remaining} points to level ${nextLevel}`,
+    taskPlaceholder: "Write a new task...",
+    difficultyLabel: "Label / Difficulty",
+    difficulty: {
+      quick: "Quick",
+      main: "Main",
+      focus: "Focus",
+    },
+    addOption: "Add option:",
+    direct: "Direct",
+    pickTime: "Pick time",
+    date: "Date",
+    time: "Time",
+    scheduleNote: "When you add a scheduled task, the browser will ask for notification permission for reminders.",
+    add: "Add",
+    taskList: "Task List",
+    empty: "No tasks yet. Add your first task!",
+    complete: "Complete",
+    done: "Done",
+    delete: "Delete",
+    scheduled: "Scheduled",
+    reminderSent: "reminder sent",
+    itsTime: "it's time",
+    reminderBody: (when) => (when ? `Time: ${when}` : "Time to do this task."),
+    reminderBanner: (title, when) => `Time: ${title}${when ? ` (${when})` : ""}`,
+    locale: "en-US",
+  },
+  id: {
+    pageTitle: "Gamit - Task Manager",
+    subtitle: "Manajemen Tugas Gamifikasi Sederhana",
+    language: "Bahasa",
+    points: "Poin",
+    level: "Level",
+    xpProgress: (current, total, remaining, nextLevel) => `${current}/${total} XP • ${remaining} poin lagi ke level ${nextLevel}`,
+    taskPlaceholder: "Tulis task baru...",
+    difficultyLabel: "Label / Tingkat Kesulitan",
+    difficulty: {
+      quick: "Quick",
+      main: "Main",
+      focus: "Fokus",
+    },
+    addOption: "Opsi tambah:",
+    direct: "Langsung",
+    pickTime: "Pilih waktu",
+    date: "Hari/Tanggal",
+    time: "Jam",
+    scheduleNote: "Saat task terjadwal ditambah, browser akan meminta izin notifikasi untuk pengingat.",
+    add: "Tambah",
+    taskList: "Daftar Task",
+    empty: "Belum ada task. Tambahkan task pertamamu!",
+    complete: "Selesaikan",
+    done: "Selesai",
+    delete: "Hapus",
+    scheduled: "Dijadwalkan",
+    reminderSent: "pengingat sudah dikirim",
+    itsTime: "waktunya tiba",
+    reminderBody: (when) => (when ? `Waktunya: ${when}` : "Waktunya mengerjakan task ini."),
+    reminderBanner: (title, when) => `Waktunya: ${title}${when ? ` (${when})` : ""}`,
+    locale: "id-ID",
+  },
+};
 
 let tasks = [];
 let points = 0;
@@ -10,6 +85,31 @@ let level = 1;
 let soundEnabled = false;
 let audioContext = null;
 let reminderIntervalId = null;
+let currentLang = "en";
+
+function t() {
+  return I18N[currentLang] || I18N.en;
+}
+
+function normalizeDifficulty(value) {
+  return Object.prototype.hasOwnProperty.call(TASK_TYPES, value) ? value : "quick";
+}
+
+function getTaskXp(taskOrDifficulty) {
+  const difficulty = typeof taskOrDifficulty === "string"
+    ? normalizeDifficulty(taskOrDifficulty)
+    : normalizeDifficulty(taskOrDifficulty && taskOrDifficulty.difficulty);
+  return TASK_TYPES[difficulty].xp;
+}
+
+function loadLanguage() {
+  const saved = localStorage.getItem(LANG_KEY);
+  currentLang = saved === "id" || saved === "en" ? saved : "en";
+}
+
+function saveLanguage() {
+  localStorage.setItem(LANG_KEY, currentLang);
+}
 
 function loadData() {
   const raw = localStorage.getItem(STORAGE_KEY);
@@ -34,6 +134,7 @@ function normalizeTask(task) {
     completed: Boolean(task && task.completed),
     scheduledAt: typeof (task && task.scheduledAt) === "string" && task.scheduledAt ? task.scheduledAt : null,
     remindedAt: typeof (task && task.remindedAt) === "string" && task.remindedAt ? task.remindedAt : null,
+    difficulty: normalizeDifficulty(task && task.difficulty),
   };
 }
 
@@ -62,7 +163,7 @@ function formatScheduledAt(isoString) {
   if (!isoString) return "";
   const date = new Date(isoString);
   if (Number.isNaN(date.getTime())) return "";
-  return new Intl.DateTimeFormat("id-ID", {
+  return new Intl.DateTimeFormat(t().locale, {
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -72,7 +173,7 @@ function formatScheduledAt(isoString) {
   }).format(date);
 }
 
-function addTask(title, scheduledAt) {
+function addTask(title, scheduledAt, difficulty) {
   const trimmedTitle = title.trim();
   if (!trimmedTitle) return;
 
@@ -82,6 +183,7 @@ function addTask(title, scheduledAt) {
     completed: false,
     scheduledAt: scheduledAt || null,
     remindedAt: null,
+    difficulty: normalizeDifficulty(difficulty),
   };
 
   tasks.unshift(newTask);
@@ -95,7 +197,7 @@ function completeTask(id) {
   if (!task || task.completed) return;
 
   task.completed = true;
-  points += POINTS_PER_TASK;
+  points += getTaskXp(task);
   level = calculateLevel(points);
   saveData();
   render();
@@ -199,7 +301,6 @@ async function requestNotificationPermission() {
 }
 
 async function ensureReminderPermission() {
-  // Dipanggil dari aksi user (submit task terjadwal) agar prompt notifikasi muncul alami.
   await requestNotificationPermission();
   try {
     await unlockAudio();
@@ -217,7 +318,7 @@ function showSystemNotification(task) {
   if (Notification.permission !== "granted") return false;
 
   const when = formatScheduledAt(task.scheduledAt);
-  const body = when ? `Waktunya: ${when}` : "Waktunya mengerjakan task ini.";
+  const body = t().reminderBody(when);
   try {
     const notif = new Notification(task.title, { body, tag: `gamit-task-${task.id}` });
     notif.onclick = () => {
@@ -236,8 +337,7 @@ function triggerTaskReminder(task) {
   render();
 
   const when = formatScheduledAt(task.scheduledAt);
-  const message = `Waktunya: ${task.title}${when ? ` (${when})` : ""}`;
-  showAlarmBanner(message);
+  showAlarmBanner(t().reminderBanner(task.title, when));
   showSystemNotification(task);
   playAlarmTone();
 }
@@ -260,6 +360,51 @@ function checkDueReminders() {
   });
 }
 
+function applyLanguage() {
+  const lang = t();
+  document.documentElement.lang = currentLang;
+  document.title = lang.pageTitle;
+
+  const setText = (id, value) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = value;
+  };
+
+  setText("app-subtitle", lang.subtitle);
+  setText("language-label", lang.language);
+  setText("points-label", lang.points);
+  setText("level-label", lang.level);
+  setText("difficulty-label", lang.difficultyLabel);
+  setText("add-mode-label", lang.addOption);
+  setText("mode-direct-label", lang.direct);
+  setText("mode-scheduled-label", lang.pickTime);
+  setText("date-label", lang.date);
+  setText("time-label", lang.time);
+  setText("schedule-note", lang.scheduleNote);
+  setText("submit-task", lang.add);
+  setText("task-list-title", lang.taskList);
+  setText("empty-state", lang.empty);
+
+  const titleInput = document.getElementById("task-title");
+  if (titleInput) titleInput.placeholder = lang.taskPlaceholder;
+
+  const langSelect = document.getElementById("language-select");
+  if (langSelect) langSelect.value = currentLang;
+
+  const difficultySelect = document.getElementById("task-difficulty");
+  if (difficultySelect) {
+    const currentValue = normalizeDifficulty(difficultySelect.value);
+    difficultySelect.innerHTML = "";
+    Object.keys(TASK_TYPES).forEach((key) => {
+      const option = document.createElement("option");
+      option.value = key;
+      option.textContent = `${lang.difficulty[key]} (+${TASK_TYPES[key].xp} XP)`;
+      difficultySelect.append(option);
+    });
+    difficultySelect.value = currentValue;
+  }
+}
+
 function render() {
   const pointsValue = document.getElementById("points-value");
   const levelValue = document.getElementById("level-value");
@@ -267,6 +412,7 @@ function render() {
   const xpText = document.getElementById("xp-text");
   const taskList = document.getElementById("task-list");
   const emptyState = document.getElementById("empty-state");
+  const lang = t();
 
   pointsValue.textContent = String(points);
   levelValue.textContent = String(level);
@@ -282,7 +428,7 @@ function render() {
     }
   }
   if (xpText) {
-    xpText.textContent = `${currentLevelPoints}/${POINTS_PER_LEVEL} XP • ${pointsToNextLevel} poin lagi ke level ${level + 1}`;
+    xpText.textContent = lang.xpProgress(currentLevelPoints, POINTS_PER_LEVEL, pointsToNextLevel, level + 1);
   }
 
   taskList.innerHTML = "";
@@ -294,10 +440,28 @@ function render() {
     const main = document.createElement("div");
     main.className = "task-main";
 
+    const titleRow = document.createElement("div");
+    titleRow.className = "task-title-row";
+
     const title = document.createElement("span");
     title.className = "task-title" + (task.completed ? " completed" : "");
     title.textContent = task.title;
-    main.append(title);
+
+    const badges = document.createElement("div");
+    badges.className = "task-badges";
+
+    const diffBadge = document.createElement("span");
+    const difficulty = normalizeDifficulty(task.difficulty);
+    diffBadge.className = `task-badge diff-${difficulty}`;
+    diffBadge.textContent = lang.difficulty[difficulty];
+
+    const xpBadge = document.createElement("span");
+    xpBadge.className = "task-badge xp";
+    xpBadge.textContent = `+${getTaskXp(difficulty)} XP`;
+
+    badges.append(diffBadge, xpBadge);
+    titleRow.append(title, badges);
+    main.append(titleRow);
 
     const scheduleText = formatScheduledAt(task.scheduledAt);
     if (scheduleText) {
@@ -306,11 +470,11 @@ function render() {
       const isDue = !task.completed && !Number.isNaN(dueTime) && dueTime <= Date.now();
       meta.className = "task-meta" + (isDue ? " due" : "");
       if (task.remindedAt) {
-        meta.textContent = `Dijadwalkan: ${scheduleText} (pengingat sudah dikirim)`;
+        meta.textContent = `${lang.scheduled}: ${scheduleText} (${lang.reminderSent})`;
       } else if (isDue) {
-        meta.textContent = `Dijadwalkan: ${scheduleText} (waktunya tiba)`;
+        meta.textContent = `${lang.scheduled}: ${scheduleText} (${lang.itsTime})`;
       } else {
-        meta.textContent = `Dijadwalkan: ${scheduleText}`;
+        meta.textContent = `${lang.scheduled}: ${scheduleText}`;
       }
       main.append(meta);
     }
@@ -320,13 +484,13 @@ function render() {
 
     const completeButton = document.createElement("button");
     completeButton.className = "btn-complete";
-    completeButton.textContent = task.completed ? "Selesai" : "Selesaikan";
+    completeButton.textContent = task.completed ? lang.done : lang.complete;
     completeButton.disabled = task.completed;
     completeButton.addEventListener("click", () => completeTask(task.id));
 
     const deleteButton = document.createElement("button");
     deleteButton.className = "btn-delete";
-    deleteButton.textContent = "Hapus";
+    deleteButton.textContent = lang.delete;
     deleteButton.addEventListener("click", () => deleteTask(task.id));
 
     actions.append(completeButton, deleteButton);
@@ -360,6 +524,8 @@ async function handleAddTask(event) {
   const mode = getAddMode();
   const dateInput = document.getElementById("task-date");
   const timeInput = document.getElementById("task-time");
+  const difficultySelect = document.getElementById("task-difficulty");
+  const difficulty = normalizeDifficulty(difficultySelect ? difficultySelect.value : "quick");
 
   let scheduledAt = null;
   if (mode === "scheduled") {
@@ -372,13 +538,21 @@ async function handleAddTask(event) {
     await ensureReminderPermission();
   }
 
-  addTask(input.value, scheduledAt);
+  addTask(input.value, scheduledAt, difficulty);
   input.value = "";
   if (mode === "scheduled") {
     dateInput.value = "";
     timeInput.value = "";
   }
   input.focus();
+}
+
+function handleLanguageChange(event) {
+  const value = event.target.value;
+  currentLang = value === "id" ? "id" : "en";
+  saveLanguage();
+  applyLanguage();
+  render();
 }
 
 function startReminderLoop() {
@@ -392,6 +566,7 @@ function startReminderLoop() {
 }
 
 function init() {
+  loadLanguage();
   loadData();
   restoreSoundPreference();
 
@@ -401,6 +576,12 @@ function init() {
   const modeInputs = document.querySelectorAll('input[name="add-mode"]');
   modeInputs.forEach((input) => input.addEventListener("change", updateScheduleFields));
 
+  const langSelect = document.getElementById("language-select");
+  if (langSelect) {
+    langSelect.addEventListener("change", handleLanguageChange);
+  }
+
+  applyLanguage();
   updateScheduleFields();
   render();
   startReminderLoop();
