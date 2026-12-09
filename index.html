@@ -46,6 +46,18 @@
       </div>
     </section>
 
+    <section class="daily-quest" aria-label="Daily quest">
+      <div class="daily-quest-head">
+        <span id="daily-quest-label" class="stat-label">Daily Quest</span>
+        <strong id="daily-quest-progress" class="daily-quest-progress">0/3 completed</strong>
+      </div>
+      <p id="daily-quest-title" class="daily-quest-title">Complete 3 tasks today</p>
+      <div class="xp-bar quest-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div id="daily-quest-fill" class="xp-fill quest-fill"></div>
+      </div>
+      <p id="daily-quest-text" class="xp-text daily-quest-text">Bonus: +30 XP • 3 more to claim bonus.</p>
+    </section>
+
     <div id="alarm-banner" class="alarm-banner hidden" role="status" aria-live="polite"></div>
 
     <section class="task-input" aria-label="Add task">

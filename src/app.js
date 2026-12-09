@@ -4,6 +4,8 @@ const LANG_KEY = "gamit-lang";
 const POINTS_PER_LEVEL = 100;
 const REMINDER_CHECK_MS = 15000;
 const DAY_MS = 86400000;
+const DAILY_QUEST_TARGET = 3;
+const DAILY_QUEST_BONUS_XP = 30;
 
 const TASK_TYPES = {
   quick: { xp: 10 },
@@ -19,11 +21,18 @@ const I18N = {
     points: "Points",
     level: "Level",
     streak: "Streak",
+    dailyQuest: "Daily Quest",
     xpProgress: (current, total, remaining, nextLevel) => `${current}/${total} XP • ${remaining} points to level ${nextLevel}`,
     streakDays: (days) => `${days} day${days === 1 ? "" : "s"}`,
     streakHintActive: "Done today. Keep it up!",
     streakHintDone: (days) => `Active streak: ${days} day${days === 1 ? "" : "s"}.`,
     streakHintIdle: "Complete a task today to start your streak.",
+    dailyQuestTitle: (target) => `Complete ${target} tasks today`,
+    dailyQuestProgress: (done, target) => `${done}/${target} completed`,
+    dailyQuestReward: (xp) => `Bonus: +${xp} XP`,
+    dailyQuestClaimed: "Bonus claimed. Great job!",
+    dailyQuestDone: "Target reached! Bonus added.",
+    dailyQuestHint: (remaining) => `${remaining} more to claim bonus.`,
     taskPlaceholder: "Write a new task...",
     difficultyLabel: "Label / Difficulty",
     difficulty: {
@@ -57,11 +66,18 @@ const I18N = {
     points: "Poin",
     level: "Level",
     streak: "Streak",
+    dailyQuest: "Target Harian",
     xpProgress: (current, total, remaining, nextLevel) => `${current}/${total} XP • ${remaining} poin lagi ke level ${nextLevel}`,
     streakDays: (days) => `${days} hari`,
     streakHintActive: "Sudah selesai hari ini. Pertahankan!",
     streakHintDone: (days) => `Streak aktif: ${days} hari.`,
     streakHintIdle: "Selesaikan satu task hari ini untuk mulai streak.",
+    dailyQuestTitle: (target) => `Selesaikan ${target} tugas hari ini`,
+    dailyQuestProgress: (done, target) => `${done}/${target} selesai`,
+    dailyQuestReward: (xp) => `Bonus: +${xp} XP`,
+    dailyQuestClaimed: "Bonus sudah diklaim. Mantap!",
+    dailyQuestDone: "Target tercapai! Bonus ditambahkan.",
+    dailyQuestHint: (remaining) => `${remaining} lagi untuk dapat bonus.`,
     taskPlaceholder: "Tulis task baru...",
     difficultyLabel: "Label / Tingkat Kesulitan",
     difficulty: {
@@ -94,6 +110,7 @@ let tasks = [];
 let points = 0;
 let level = 1;
 let streak = { count: 0, lastCompletedDate: null };
+let dailyQuest = { date: null, completedCount: 0, claimed: false };
 let soundEnabled = false;
 let audioContext = null;
 let reminderIntervalId = null;
@@ -142,6 +159,28 @@ function normalizeStreak(raw) {
   return { count, lastCompletedDate };
 }
 
+function normalizeDailyQuest(raw, referenceDate = new Date()) {
+  const todayKey = getTodayDateKey(referenceDate);
+  const rawDate = parseDateKey(raw && raw.date) ? raw.date : null;
+  const completedCount = Math.max(0, Math.floor(Number(raw && raw.completedCount) || 0));
+  const claimed = Boolean(raw && raw.claimed);
+  if (rawDate !== todayKey) {
+    return { date: todayKey, completedCount: 0, claimed: false };
+  }
+  const safeCount = Math.min(DAILY_QUEST_TARGET, completedCount);
+  return { date: todayKey, completedCount: safeCount, claimed: claimed && safeCount >= DAILY_QUEST_TARGET };
+}
+
+function syncDailyQuest(referenceDate = new Date()) {
+  const next = normalizeDailyQuest(dailyQuest, referenceDate);
+  const changed =
+    dailyQuest.date !== next.date ||
+    dailyQuest.completedCount !== next.completedCount ||
+    dailyQuest.claimed !== next.claimed;
+  dailyQuest = next;
+  return changed;
+}
+
 function getEffectiveStreak(referenceDate = new Date()) {
   const safe = normalizeStreak(streak);
   if (!safe.lastCompletedDate) return { count: 0, lastCompletedDate: null, isActiveToday: false };
@@ -177,6 +216,30 @@ function recordTaskCompletion(referenceDate = new Date()) {
   return true;
 }
 
+function recordDailyQuestProgress(referenceDate = new Date()) {
+  syncDailyQuest(referenceDate);
+  const before = { ...dailyQuest };
+  if (dailyQuest.completedCount < DAILY_QUEST_TARGET) {
+    dailyQuest.completedCount += 1;
+  }
+
+  let bonusAwarded = 0;
+  if (!dailyQuest.claimed && dailyQuest.completedCount >= DAILY_QUEST_TARGET) {
+    dailyQuest.claimed = true;
+    bonusAwarded = DAILY_QUEST_BONUS_XP;
+    points += bonusAwarded;
+    level = calculateLevel(points);
+  }
+
+  const changed =
+    before.date !== dailyQuest.date ||
+    before.completedCount !== dailyQuest.completedCount ||
+    before.claimed !== dailyQuest.claimed ||
+    bonusAwarded > 0;
+
+  return { bonusAwarded, changed };
+}
+
 function normalizeDifficulty(value) {
   return Object.prototype.hasOwnProperty.call(TASK_TYPES, value) ? value : "quick";
 }
@@ -210,12 +273,15 @@ function loadData() {
     if (!streak.count && typeof data.lastCompletionDate === "string") {
       streak = normalizeStreak({ count: 1, lastCompletedDate: data.lastCompletionDate });
     }
+    dailyQuest = normalizeDailyQuest(data.dailyQuest);
     syncStreak();
+    syncDailyQuest();
   } catch (error) {
     tasks = [];
     points = 0;
     level = 1;
     streak = { count: 0, lastCompletedDate: null };
+    dailyQuest = normalizeDailyQuest(null);
   }
 }
 
@@ -231,7 +297,7 @@ function normalizeTask(task) {
 }
 
 function saveData() {
-  const data = { tasks, points, level, streak };
+  const data = { tasks, points, level, streak, dailyQuest };
   localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
 }
 
@@ -292,8 +358,12 @@ function completeTask(id) {
   points += getTaskXp(task);
   level = calculateLevel(points);
   recordTaskCompletion();
+  const questResult = recordDailyQuestProgress();
   saveData();
   render();
+  if (questResult.bonusAwarded > 0) {
+    showAlarmBanner(t().dailyQuestDone);
+  }
 }
 
 function deleteTask(id) {
@@ -468,6 +538,7 @@ function applyLanguage() {
   setText("points-label", lang.points);
   setText("level-label", lang.level);
   setText("streak-label", lang.streak);
+  setText("daily-quest-label", lang.dailyQuest);
   setText("difficulty-label", lang.difficultyLabel);
   setText("add-mode-label", lang.addOption);
   setText("mode-direct-label", lang.direct);
@@ -504,6 +575,10 @@ function render() {
   const levelValue = document.getElementById("level-value");
   const streakValue = document.getElementById("streak-value");
   const streakText = document.getElementById("streak-text");
+  const dailyQuestTitle = document.getElementById("daily-quest-title");
+  const dailyQuestProgress = document.getElementById("daily-quest-progress");
+  const dailyQuestFill = document.getElementById("daily-quest-fill");
+  const dailyQuestText = document.getElementById("daily-quest-text");
   const xpFill = document.getElementById("xp-fill");
   const xpText = document.getElementById("xp-text");
   const taskList = document.getElementById("task-list");
@@ -524,6 +599,24 @@ function render() {
       streakText.textContent = lang.streakHintDone(effectiveStreak.count);
     } else {
       streakText.textContent = lang.streakHintIdle;
+    }
+  }
+
+  const quest = normalizeDailyQuest(dailyQuest);
+  const questProgressPercent = (quest.completedCount / DAILY_QUEST_TARGET) * 100;
+  if (dailyQuestTitle) dailyQuestTitle.textContent = lang.dailyQuestTitle(DAILY_QUEST_TARGET);
+  if (dailyQuestProgress) dailyQuestProgress.textContent = lang.dailyQuestProgress(quest.completedCount, DAILY_QUEST_TARGET);
+  if (dailyQuestFill) {
+    dailyQuestFill.style.width = `${questProgressPercent}%`;
+    const questBar = dailyQuestFill.parentElement;
+    if (questBar) questBar.setAttribute("aria-valuenow", String(Math.round(questProgressPercent)));
+  }
+  if (dailyQuestText) {
+    if (quest.claimed) {
+      dailyQuestText.textContent = `${lang.dailyQuestReward(DAILY_QUEST_BONUS_XP)} • ${lang.dailyQuestClaimed}`;
+    } else {
+      const remaining = Math.max(0, DAILY_QUEST_TARGET - quest.completedCount);
+      dailyQuestText.textContent = `${lang.dailyQuestReward(DAILY_QUEST_BONUS_XP)} • ${lang.dailyQuestHint(remaining)}`;
     }
   }
 
@@ -668,8 +761,9 @@ function handleLanguageChange(event) {
 function startReminderLoop() {
   if (reminderIntervalId) return;
   reminderIntervalId = window.setInterval(() => {
-    const changed = syncStreak();
-    if (changed) {
+    const streakChanged = syncStreak();
+    const questChanged = syncDailyQuest();
+    if (streakChanged || questChanged) {
       saveData();
       render();
     }
@@ -677,8 +771,9 @@ function startReminderLoop() {
   }, REMINDER_CHECK_MS);
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) {
-      const changed = syncStreak();
-      if (changed) {
+      const streakChanged = syncStreak();
+      const questChanged = syncDailyQuest();
+      if (streakChanged || questChanged) {
         saveData();
       }
       render();
@@ -691,7 +786,9 @@ function init() {
   loadLanguage();
   loadData();
   restoreSoundPreference();
-  if (syncStreak()) {
+  const streakChanged = syncStreak();
+  const questChanged = syncDailyQuest();
+  if (streakChanged || questChanged) {
     saveData();
   }
 

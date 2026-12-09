@@ -6,6 +6,8 @@ const TASK_TYPES = {
   focus: { xp: 40 },
 };
 const DAY_MS = 86400000;
+const DAILY_QUEST_TARGET = 3;
+const DAILY_QUEST_BONUS_XP = 30;
 
 function listTasks() {
   return tasks;
@@ -73,6 +75,48 @@ function recordCompletion(streak, referenceDate = new Date()) {
   return { count: 1, lastCompletedDate: todayKey };
 }
 
+function getDailyQuestStatus(quest, referenceDate = new Date()) {
+  const todayKey = getDateKey(referenceDate);
+  const rawDate = parseDateKey(quest && quest.date) ? quest.date : null;
+  const completedCount = Math.max(0, Math.floor(Number(quest && quest.completedCount) || 0));
+  const claimed = Boolean(quest && quest.claimed);
+  if (rawDate !== todayKey) {
+    return {
+      date: todayKey,
+      completedCount: 0,
+      target: DAILY_QUEST_TARGET,
+      bonusXp: DAILY_QUEST_BONUS_XP,
+      claimed: false,
+      isComplete: false,
+    };
+  }
+  const safeCount = Math.min(DAILY_QUEST_TARGET, completedCount);
+  const isComplete = safeCount >= DAILY_QUEST_TARGET;
+  return {
+    date: todayKey,
+    completedCount: safeCount,
+    target: DAILY_QUEST_TARGET,
+    bonusXp: DAILY_QUEST_BONUS_XP,
+    claimed: claimed && isComplete,
+    isComplete,
+  };
+}
+
+function recordDailyQuestProgress(quest, referenceDate = new Date()) {
+  const current = getDailyQuestStatus(quest, referenceDate);
+  const next = { ...current };
+  if (next.completedCount < next.target) {
+    next.completedCount += 1;
+  }
+  let bonusAwarded = 0;
+  if (!next.claimed && next.completedCount >= next.target) {
+    next.claimed = true;
+    bonusAwarded = DAILY_QUEST_BONUS_XP;
+  }
+  next.isComplete = next.completedCount >= next.target;
+  return { quest: next, bonusAwarded };
+}
+
 function createTask(title, options = {}) {
   const trimmedTitle = String(title || "").trim();
   if (!trimmedTitle) {
@@ -130,4 +174,8 @@ module.exports = {
   completeTask,
   getStreakStatus,
   recordCompletion,
+  getDailyQuestStatus,
+  recordDailyQuestProgress,
+  DAILY_QUEST_TARGET,
+  DAILY_QUEST_BONUS_XP,
 };

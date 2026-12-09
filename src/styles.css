@@ -157,6 +157,43 @@ body {
   min-height: 2.2em;
 }
 
+.daily-quest {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+.daily-quest-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.daily-quest-progress {
+  font-size: 0.95rem;
+  color: var(--primary);
+}
+
+.daily-quest-title {
+  margin: 8px 0 10px;
+  font-weight: 600;
+}
+
+.quest-bar {
+  height: 12px;
+}
+
+.quest-fill {
+  background: linear-gradient(90deg, #22c55e, #16a34a);
+}
+
+.daily-quest-text {
+  text-align: left;
+}
+
 .task-input,
 .task-list-section {
   margin-bottom: 16px;
@@ -417,6 +454,11 @@ body {
 
   .stat-card-streak {
     grid-column: auto;
+  }
+
+  .daily-quest-head {
+    flex-direction: column;
+    align-items: flex-start;
   }
 
   .header-top {
