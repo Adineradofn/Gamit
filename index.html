@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gamit - Task Manager</title>
+  <link rel="stylesheet" href="./src/styles.css" />
+</head>
+<body>
+  <main class="app">
+    <header class="app-header">
+      <h1>Gamit</h1>
+      <p class="subtitle">Gamified Task Management Sederhana</p>
+    </header>
+
+    <section class="stats" aria-label="Statistik pemain">
+      <div class="stat-card">
+        <span class="stat-label">Poin</span>
+        <strong id="points-value" class="stat-value">0</strong>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Level</span>
+        <strong id="level-value" class="stat-value">1</strong>
+      </div>
+    </section>
+
+    <section class="task-input" aria-label="Tambah task">
+      <form id="task-form" class="task-form">
+        <input
+          id="task-title"
+          type="text"
+          placeholder="Tulis task baru..."
+          maxlength="80"
+          required
+        />
+        <button type="submit">Tambah</button>
+      </form>
+    </section>
+
+    <section class="task-list-section" aria-label="Daftar task">
+      <h2>Daftar Task</h2>
+      <ul id="task-list" class="task-list"></ul>
+      <p id="empty-state" class="empty-state">Belum ada task. Tambahkan task pertamamu!</p>
+    </section>
+  </main>
+
+  <script src="./src/app.js"></script>
+</body>
+</html>
