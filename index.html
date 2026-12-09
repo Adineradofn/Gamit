@@ -18,11 +18,19 @@
         <span class="stat-label">Poin</span>
         <strong id="points-value" class="stat-value">0</strong>
       </div>
-      <div class="stat-card">
+      <div class="stat-card stat-card-level">
         <span class="stat-label">Level</span>
         <strong id="level-value" class="stat-value">1</strong>
+        <div class="xp-wrap" aria-label="Progress ke level berikutnya">
+          <div class="xp-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div id="xp-fill" class="xp-fill"></div>
+          </div>
+          <p id="xp-text" class="xp-text">0/100 XP • 100 poin lagi ke level 2</p>
+        </div>
       </div>
     </section>
+
+    <div id="alarm-banner" class="alarm-banner hidden" role="status" aria-live="polite"></div>
 
     <section class="task-input" aria-label="Tambah task">
       <form id="task-form" class="task-form">
@@ -33,7 +41,34 @@
           maxlength="80"
           required
         />
-        <button type="submit">Tambah</button>
+
+        <div class="add-mode" aria-label="Mode tambah task">
+          <span class="mode-label">Opsi tambah:</span>
+          <div class="mode-options">
+            <label class="mode-option">
+              <input type="radio" name="add-mode" value="direct" checked />
+              <span>Langsung</span>
+            </label>
+            <label class="mode-option">
+              <input type="radio" name="add-mode" value="scheduled" />
+              <span>Pilih waktu</span>
+            </label>
+          </div>
+        </div>
+
+        <div id="schedule-fields" class="schedule-fields hidden" aria-label="Waktu task">
+          <label class="field">
+            <span>Hari/Tanggal</span>
+            <input id="task-date" type="date" />
+          </label>
+          <label class="field">
+            <span>Jam</span>
+            <input id="task-time" type="time" />
+          </label>
+          <p class="schedule-note">Saat task terjadwal ditambah, browser akan meminta izin notifikasi untuk pengingat.</p>
+        </div>
+
+        <button type="submit" id="submit-task">Tambah</button>
       </form>
     </section>
 
