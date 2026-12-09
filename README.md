@@ -1,6 +1,12 @@
 ﻿# Gamit
 
-A simple gamified task management web app (static HTML/CSS/JS).
+Gamit is a lightweight, gamified task management web app built with static HTML, CSS, and JavaScript (no build step). It helps you capture daily tasks, schedule them, and stay motivated by earning XP, leveling up, keeping a streak, and setting your own level rewards—all stored locally in your browser.
+
+## Table of Contents
+
+- [Features](#features)
+- [Project Structure](#project-structure)
+- [Run Locally](#run-locally)
 
 ## Features
 
@@ -11,9 +17,10 @@ A simple gamified task management web app (static HTML/CSS/JS).
 - Daily streak tracking based on completing tasks.
 - Daily quest: complete 3 tasks today to claim bonus XP (+30 XP).
 - Scheduled task reminders: asks for browser notification permission and shows an in-app alarm banner/sound when a task is due.
+- iOS-style scroll wheel pickers for level selection and scheduled time.
 - Language switch (English / Bahasa Indonesia) with saved preference.
 - Theme mode: follows device dark/light by default, with a bulb icon toggle (light = on, dark = off) and saved preference.
-- Playful arcade UI refresh: decorative background, richer stat/quest cards, and micro-interactions (staggered reveal, task enter/complete/delete animations, XP float, progress pulse, confetti on level-up/quest bonus).
+- Playful arcade UI: decorative background, richer stat/quest cards, and micro-interactions (staggered reveal, task enter/complete/delete animations, XP float, progress pulse, confetti on level-up/quest bonus).
 - Motion respects `prefers-reduced-motion`.
 - Task and progress data persisted in browser `localStorage`.
 - Simple in-memory task API example in `api/tasks.js` (list/add/complete, streak and daily quest helpers).
@@ -42,4 +49,3 @@ This project is a static web app (no package manager or build step).
 2. Open `index.html` in a web browser.
 
 > Note: Browser notification reminders work when the page is allowed to show notifications.
-
