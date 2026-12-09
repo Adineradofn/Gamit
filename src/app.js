@@ -500,6 +500,183 @@ function pulseElement(el) {
   el.classList.add("pulse");
 }
 
+const WHEEL_ITEM_H = 40;
+const LEVEL_WHEEL_MAX = 120;
+
+function pad2(n) {
+  return String(n).padStart(2, "0");
+}
+
+function buildWheel(scrollEl, values, formatLabel) {
+  if (!scrollEl) return;
+  scrollEl.innerHTML = "";
+  values.forEach((value) => {
+    const item = document.createElement("div");
+    item.className = "wheel-item";
+    item.dataset.value = String(value);
+    item.setAttribute("role", "option");
+    item.textContent = formatLabel ? formatLabel(value) : String(value);
+    item.addEventListener("click", () => {
+      setWheelValue(scrollEl, value, "smooth");
+    });
+    scrollEl.append(item);
+  });
+}
+
+function getWheelIndex(scrollEl) {
+  if (!scrollEl) return 0;
+  const max = Math.max(0, scrollEl.children.length - 1);
+  return Math.min(max, Math.max(0, Math.round(scrollEl.scrollTop / WHEEL_ITEM_H)));
+}
+
+function getWheelValue(scrollEl) {
+  if (!scrollEl || !scrollEl.children.length) return null;
+  const idx = getWheelIndex(scrollEl);
+  const item = scrollEl.children[idx];
+  return item ? item.dataset.value : null;
+}
+
+function setWheelValue(scrollEl, value, behavior) {
+  if (!scrollEl) return;
+  const items = Array.from(scrollEl.children);
+  const idx = items.findIndex((el) => el.dataset.value === String(value));
+  const target = idx >= 0 ? idx : 0;
+  scrollEl.scrollTo({ top: target * WHEEL_ITEM_H, behavior: behavior || "auto" });
+  syncWheelSelection(scrollEl, target);
+}
+
+function syncWheelSelection(scrollEl, forcedIndex) {
+  if (!scrollEl) return;
+  const idx = typeof forcedIndex === "number" ? forcedIndex : getWheelIndex(scrollEl);
+  Array.from(scrollEl.children).forEach((el, i) => {
+    const selected = i === idx;
+    el.classList.toggle("is-selected", selected);
+    el.setAttribute("aria-selected", selected ? "true" : "false");
+    const dist = Math.abs(i - idx);
+    if (dist === 1) el.dataset.distance = "1";
+    else el.removeAttribute("data-distance");
+  });
+}
+
+function bindWheel(scrollEl, onChange) {
+  if (!scrollEl) return;
+  let scrollTimer = null;
+  const commit = () => {
+    const idx = getWheelIndex(scrollEl);
+    const top = idx * WHEEL_ITEM_H;
+    if (Math.abs(scrollEl.scrollTop - top) > 1) {
+      scrollEl.scrollTo({ top, behavior: "smooth" });
+    }
+    syncWheelSelection(scrollEl, idx);
+    if (onChange) onChange(getWheelValue(scrollEl));
+  };
+  scrollEl.addEventListener("scroll", () => {
+    syncWheelSelection(scrollEl);
+    window.clearTimeout(scrollTimer);
+    scrollTimer = window.setTimeout(commit, 90);
+  }, { passive: true });
+  scrollEl.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+      event.preventDefault();
+      const dir = event.key === "ArrowUp" ? -1 : 1;
+      const idx = Math.min(scrollEl.children.length - 1, Math.max(0, getWheelIndex(scrollEl) + dir));
+      const value = scrollEl.children[idx] && scrollEl.children[idx].dataset.value;
+      if (value != null) setWheelValue(scrollEl, value, "smooth");
+      if (onChange) onChange(getWheelValue(scrollEl));
+    }
+  });
+}
+
+function ensureLevelWheelMax(minNeeded) {
+  const scrollEl = document.getElementById("reward-level-wheel");
+  if (!scrollEl) return;
+  const currentMax = scrollEl.children.length || 0;
+  const needed = Math.max(LEVEL_WHEEL_MAX, minNeeded || 0);
+  if (currentMax >= needed) return;
+  const frag = document.createDocumentFragment();
+  for (let n = currentMax + 1; n <= needed; n += 1) {
+    const item = document.createElement("div");
+    item.className = "wheel-item";
+    item.dataset.value = String(n);
+    item.setAttribute("role", "option");
+    item.textContent = String(n);
+    item.addEventListener("click", () => {
+      setWheelValue(scrollEl, n, "smooth");
+      const hidden = document.getElementById("reward-level-input");
+      if (hidden) hidden.value = String(n);
+    });
+    frag.append(item);
+  }
+  scrollEl.append(frag);
+  syncWheelSelection(scrollEl);
+}
+
+function initLevelWheel() {
+  const scrollEl = document.getElementById("reward-level-wheel");
+  const hidden = document.getElementById("reward-level-input");
+  if (!scrollEl || !hidden) return;
+  const values = [];
+  for (let n = 1; n <= LEVEL_WHEEL_MAX; n += 1) values.push(n);
+  buildWheel(scrollEl, values, (n) => String(n));
+  bindWheel(scrollEl, (val) => {
+    if (val != null) hidden.value = String(val);
+  });
+  const initial = Math.max(1, Math.floor(Number(hidden.value) || level + 1 || 2));
+  ensureLevelWheelMax(initial);
+  setWheelValue(scrollEl, initial, "auto");
+  hidden.value = String(getWheelValue(scrollEl) || initial);
+}
+
+function setLevelWheelValue(value) {
+  const scrollEl = document.getElementById("reward-level-wheel");
+  const hidden = document.getElementById("reward-level-input");
+  if (!scrollEl || !hidden) return;
+  const safe = Math.max(1, Math.floor(Number(value) || 1));
+  ensureLevelWheelMax(safe);
+  setWheelValue(scrollEl, safe, "smooth");
+  hidden.value = String(safe);
+}
+
+function initTimeWheels() {
+  const hourEl = document.getElementById("time-hour-wheel");
+  const minuteEl = document.getElementById("time-minute-wheel");
+  const hidden = document.getElementById("task-time");
+  if (!hourEl || !minuteEl || !hidden) return;
+  const hours = [];
+  const minutes = [];
+  for (let h = 0; h < 24; h += 1) hours.push(h);
+  for (let m = 0; m < 60; m += 1) minutes.push(m);
+  buildWheel(hourEl, hours, (n) => pad2(n));
+  buildWheel(minuteEl, minutes, (n) => pad2(n));
+  const syncHidden = () => {
+    const hh = pad2(Number(getWheelValue(hourEl) || 0));
+    const mm = pad2(Number(getWheelValue(minuteEl) || 0));
+    hidden.value = `${hh}:${mm}`;
+  };
+  bindWheel(hourEl, syncHidden);
+  bindWheel(minuteEl, syncHidden);
+  setTimeWheelValue(hidden.value || "09:00", "auto");
+  syncHidden();
+}
+
+function setTimeWheelValue(hhmm, behavior) {
+  const hourEl = document.getElementById("time-hour-wheel");
+  const minuteEl = document.getElementById("time-minute-wheel");
+  const hidden = document.getElementById("task-time");
+  if (!hourEl || !minuteEl || !hidden) return;
+  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(hhmm || ""));
+  const hh = match ? Number(match[1]) : 9;
+  const mm = match ? Number(match[2]) : 0;
+  setWheelValue(hourEl, hh, behavior || "auto");
+  setWheelValue(minuteEl, mm, behavior || "auto");
+  hidden.value = `${pad2(hh)}:${pad2(mm)}`;
+}
+
+function getCurrentTimeHHMM() {
+  const now = new Date();
+  return `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
+}
+
 function escapeHtml(value) {
   return String(value)
     .replace(/&/g, "&amp;")
@@ -519,8 +696,11 @@ function openRewardDialog() {
   const dialog = document.getElementById("reward-dialog");
   if (!dialog) return;
   const levelInput = document.getElementById("reward-level-input");
+  const suggested = Math.max(1, level + 1);
+  const current = Math.max(1, Math.floor(Number(levelInput && levelInput.value) || 0));
+  setLevelWheelValue(current || suggested);
   if (levelInput && !levelInput.value) {
-    levelInput.value = String(Math.max(1, level + 1));
+    levelInput.value = String(suggested);
   }
   renderRewards();
   if (typeof dialog.showModal === "function") {
@@ -561,7 +741,7 @@ function handleRewardFormSubmit(event) {
   rewards.push(reward);
   saveData();
   titleInput.value = "";
-  levelInput.value = String(levelTarget);
+  setLevelWheelValue(levelTarget);
   renderRewards();
   render();
   if (reward.claimedAt) {
@@ -597,7 +777,9 @@ function renderRewards() {
   const levelInput = document.getElementById("reward-level-input");
   const lang = t();
   if (levelInput && !levelInput.value) {
-    levelInput.value = String(Math.max(1, level + 1));
+    const suggested = String(Math.max(1, level + 1));
+    levelInput.value = suggested;
+    setLevelWheelValue(Number(suggested));
   }
   if (countEl) countEl.textContent = String(rewards.length);
   if (!list || !empty) return;
@@ -1153,11 +1335,13 @@ function updateScheduleFields() {
 
   scheduleFields.classList.toggle("hidden", !isScheduled);
   dateInput.required = isScheduled;
-  timeInput.required = isScheduled;
+  timeInput.required = false;
 
   if (!isScheduled) {
     dateInput.value = "";
     timeInput.value = "";
+  } else if (!timeInput.value) {
+    setTimeWheelValue(getCurrentTimeHHMM(), "auto");
   }
 }
 
@@ -1186,6 +1370,7 @@ async function handleAddTask(event) {
   if (mode === "scheduled") {
     dateInput.value = "";
     timeInput.value = "";
+    setTimeWheelValue(getCurrentTimeHHMM(), "auto");
   }
   input.focus();
 }
@@ -1286,6 +1471,9 @@ function init() {
       deleteReward(btn.dataset.rewardId);
     });
   }
+
+  initLevelWheel();
+  initTimeWheels();
 
   applyLanguage();
   updateScheduleFields();

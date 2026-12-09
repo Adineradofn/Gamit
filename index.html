@@ -151,9 +151,24 @@
             <span id="date-label">Date</span>
             <input id="task-date" type="date" />
           </label>
-          <label class="field">
+          <label class="field field-time-wheel">
             <span id="time-label">Time</span>
-            <input id="task-time" type="time" />
+            <div class="time-wheel-group" aria-label="Pick time">
+              <div class="wheel-picker wheel-picker-time">
+                <div class="wheel-window" aria-hidden="true"></div>
+                <div class="wheel-fade wheel-fade-top"></div>
+                <div class="wheel-fade wheel-fade-bottom"></div>
+                <div class="wheel-scroll" id="time-hour-wheel" tabindex="0" role="listbox" aria-label="Hour"></div>
+              </div>
+              <span class="time-wheel-sep" aria-hidden="true">:</span>
+              <div class="wheel-picker wheel-picker-time">
+                <div class="wheel-window" aria-hidden="true"></div>
+                <div class="wheel-fade wheel-fade-top"></div>
+                <div class="wheel-fade wheel-fade-bottom"></div>
+                <div class="wheel-scroll" id="time-minute-wheel" tabindex="0" role="listbox" aria-label="Minute"></div>
+              </div>
+            </div>
+            <input id="task-time" type="hidden" />
           </label>
           <p id="schedule-note" class="schedule-note">When you add a scheduled task, the browser will ask for notification permission for reminders.</p>
         </div>
@@ -196,7 +211,13 @@
       <form id="reward-form" class="reward-form">
         <label class="field reward-field-level">
           <span id="reward-level-label">At level</span>
-          <input id="reward-level-input" type="number" min="1" step="1" inputmode="numeric" required />
+          <div class="wheel-picker wheel-picker-level">
+            <div class="wheel-window" aria-hidden="true"></div>
+            <div class="wheel-fade wheel-fade-top"></div>
+            <div class="wheel-fade wheel-fade-bottom"></div>
+            <div class="wheel-scroll" id="reward-level-wheel" tabindex="0" role="listbox" aria-label="Level"></div>
+          </div>
+          <input id="reward-level-input" type="hidden" value="2" />
         </label>
         <label class="field reward-field-title">
           <span id="reward-title-label">Reward</span>
