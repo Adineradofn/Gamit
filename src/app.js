@@ -58,6 +58,25 @@ const I18N = {
     itsTime: "it's time",
     reminderBody: (when) => (when ? `Time: ${when}` : "Time to do this task."),
     reminderBanner: (title, when) => `Time: ${title}${when ? ` (${when})` : ""}`,
+    rewardsTitle: "Level rewards",
+    rewardsSubtitle: "Set your own reward for any level you choose.",
+    rewardLevelLabel: "At level",
+    rewardTitleLabel: "Reward",
+    rewardTitlePlaceholder: "e.g. Buy myself a meal",
+    rewardAdd: "Add reward",
+    rewardNote: "Tip: tap the Level box anytime to manage rewards. Rewards you set are personal goals.",
+    rewardListTitle: "Your rewards",
+    rewardEmpty: "No rewards yet. Add one for any level you want.",
+    rewardDelete: "Delete",
+    rewardLevelBadge: (lvl) => `Level ${lvl}`,
+    rewardLocked: "Locked",
+    rewardUnlocked: "Unlocked",
+    rewardClaimed: "Claimed",
+    rewardHintEmpty: "🎁 Tap to set level rewards",
+    rewardHintCount: (unlocked, total) => `🎁 ${unlocked}/${total} rewards unlocked`,
+    rewardHintReady: (count) => `🎁 ${count} reward${count === 1 ? "" : "s"} ready! Tap to view`,
+    rewardUnlockedBanner: (title, lvl) => `Reward unlocked (Lv ${lvl}): ${title}`,
+    rewardInvalid: "Please pick a level and a reward name.",
     locale: "en-US",
   },
   id: {
@@ -103,6 +122,25 @@ const I18N = {
     itsTime: "waktunya tiba",
     reminderBody: (when) => (when ? `Waktunya: ${when}` : "Waktunya mengerjakan task ini."),
     reminderBanner: (title, when) => `Waktunya: ${title}${when ? ` (${when})` : ""}`,
+    rewardsTitle: "Hadiah level",
+    rewardsSubtitle: "Atur hadiahmu sendiri untuk level berapa pun yang kamu pilih.",
+    rewardLevelLabel: "Di level",
+    rewardTitleLabel: "Hadiah",
+    rewardTitlePlaceholder: "mis. Beli makanan enak",
+    rewardAdd: "Tambah hadiah",
+    rewardNote: "Tip: tekan box Level kapan saja untuk atur hadiah. Hadiah ini target pribadimu.",
+    rewardListTitle: "Hadiahmu",
+    rewardEmpty: "Belum ada hadiah. Tambahkan hadiah untuk level yang kamu mau.",
+    rewardDelete: "Hapus",
+    rewardLevelBadge: (lvl) => `Level ${lvl}`,
+    rewardLocked: "Terkunci",
+    rewardUnlocked: "Terbuka",
+    rewardClaimed: "Diambil",
+    rewardHintEmpty: "🎁 Tekan untuk atur hadiah level",
+    rewardHintCount: (unlocked, total) => `🎁 ${unlocked}/${total} hadiah terbuka`,
+    rewardHintReady: (count) => `🎁 ${count} hadiah siap! Tekan untuk lihat`,
+    rewardUnlockedBanner: (title, lvl) => `Hadiah terbuka (Lv ${lvl}): ${title}`,
+    rewardInvalid: "Pilih level dan isi nama hadiahnya.",
     locale: "id-ID",
   },
 };
@@ -112,6 +150,7 @@ let points = 0;
 let level = 1;
 let streak = { count: 0, lastCompletedDate: null };
 let dailyQuest = { date: null, completedCount: 0, claimed: false };
+let rewards = [];
 let soundEnabled = false;
 let audioContext = null;
 let reminderIntervalId = null;
@@ -180,6 +219,22 @@ function normalizeDailyQuest(raw, referenceDate = new Date()) {
   }
   const safeCount = Math.min(DAILY_QUEST_TARGET, completedCount);
   return { date: todayKey, completedCount: safeCount, claimed: claimed && safeCount >= DAILY_QUEST_TARGET };
+}
+
+function normalizeReward(raw, index) {
+  const levelTarget = Math.max(0, Math.floor(Number(raw && raw.levelTarget) || 0));
+  const title = typeof (raw && raw.title) === "string" ? raw.title.trim() : "";
+  const note = typeof (raw && raw.note) === "string" ? raw.note.trim() : "";
+  const claimedAt = typeof (raw && raw.claimedAt) === "string" && raw.claimedAt ? raw.claimedAt : null;
+  const id = typeof (raw && raw.id) === "string" && raw.id ? raw.id : `reward-${Date.now()}-${index}`;
+  return { id, levelTarget, title, note, claimedAt };
+}
+
+function normalizeRewards(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((item, index) => normalizeReward(item, index))
+    .filter((item) => item.levelTarget >= 1 && item.title);
 }
 
 function syncDailyQuest(referenceDate = new Date()) {
@@ -338,6 +393,7 @@ function loadData() {
       streak = normalizeStreak({ count: 1, lastCompletedDate: data.lastCompletionDate });
     }
     dailyQuest = normalizeDailyQuest(data.dailyQuest);
+    rewards = normalizeRewards(data.rewards);
     syncStreak();
     syncDailyQuest();
   } catch (error) {
@@ -346,6 +402,7 @@ function loadData() {
     level = 1;
     streak = { count: 0, lastCompletedDate: null };
     dailyQuest = normalizeDailyQuest(null);
+    rewards = [];
   }
 }
 
@@ -361,7 +418,7 @@ function normalizeTask(task) {
 }
 
 function saveData() {
-  const data = { tasks, points, totalXp: points, level, streak, dailyQuest };
+  const data = { tasks, points, totalXp: points, level, streak, dailyQuest, rewards };
   localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
 }
 
@@ -443,6 +500,157 @@ function pulseElement(el) {
   el.classList.add("pulse");
 }
 
+function escapeHtml(value) {
+  return String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function getRewardStatus(reward) {
+  if (reward.claimedAt) return "claimed";
+  if (reward.levelTarget <= level) return "unlocked";
+  return "locked";
+}
+
+function openRewardDialog() {
+  const dialog = document.getElementById("reward-dialog");
+  if (!dialog) return;
+  const levelInput = document.getElementById("reward-level-input");
+  if (levelInput && !levelInput.value) {
+    levelInput.value = String(Math.max(1, level + 1));
+  }
+  renderRewards();
+  if (typeof dialog.showModal === "function") {
+    if (!dialog.open) dialog.showModal();
+  } else {
+    dialog.setAttribute("open", "");
+  }
+}
+
+function closeRewardDialog() {
+  const dialog = document.getElementById("reward-dialog");
+  if (!dialog) return;
+  if (typeof dialog.close === "function" && dialog.open) {
+    dialog.close();
+  } else {
+    dialog.removeAttribute("open");
+  }
+}
+
+function handleRewardFormSubmit(event) {
+  event.preventDefault();
+  const levelInput = document.getElementById("reward-level-input");
+  const titleInput = document.getElementById("reward-title-input");
+  if (!levelInput || !titleInput) return;
+  const levelTarget = Math.max(1, Math.floor(Number(levelInput.value) || 0));
+  const title = titleInput.value.trim();
+  if (!levelTarget || !title) {
+    showAlarmBanner(t().rewardInvalid);
+    return;
+  }
+  const reward = {
+    id: `${Date.now()}-${Math.random().toString(16).slice(2, 8)}`,
+    levelTarget,
+    title,
+    note: "",
+    claimedAt: levelTarget <= level ? new Date().toISOString() : null,
+  };
+  rewards.push(reward);
+  saveData();
+  titleInput.value = "";
+  levelInput.value = String(levelTarget);
+  renderRewards();
+  render();
+  if (reward.claimedAt) {
+    showAlarmBanner(t().rewardUnlockedBanner(reward.title, reward.levelTarget));
+  }
+  titleInput.focus();
+}
+
+function deleteReward(id) {
+  const before = rewards.length;
+  rewards = rewards.filter((item) => item.id !== id);
+  if (rewards.length === before) return;
+  saveData();
+  renderRewards();
+  render();
+}
+
+function claimUnlockedRewards() {
+  const newlyUnlocked = rewards.filter((reward) => !reward.claimedAt && reward.levelTarget <= level);
+  if (!newlyUnlocked.length) return [];
+  const now = new Date().toISOString();
+  newlyUnlocked.forEach((reward) => {
+    reward.claimedAt = now;
+  });
+  saveData();
+  return newlyUnlocked;
+}
+
+function renderRewards() {
+  const list = document.getElementById("reward-list");
+  const empty = document.getElementById("reward-empty");
+  const countEl = document.getElementById("reward-list-count");
+  const levelInput = document.getElementById("reward-level-input");
+  const lang = t();
+  if (levelInput && !levelInput.value) {
+    levelInput.value = String(Math.max(1, level + 1));
+  }
+  if (countEl) countEl.textContent = String(rewards.length);
+  if (!list || !empty) return;
+
+  const sorted = [...rewards].sort((a, b) => {
+    if (a.levelTarget !== b.levelTarget) return a.levelTarget - b.levelTarget;
+    return a.title.localeCompare(b.title);
+  });
+
+  list.innerHTML = "";
+  sorted.forEach((reward) => {
+    const status = getRewardStatus(reward);
+    const statusLabel = status === "claimed" ? lang.rewardClaimed : status === "unlocked" ? lang.rewardUnlocked : lang.rewardLocked;
+    const item = document.createElement("li");
+    item.className = `reward-item is-${status}`;
+    item.dataset.rewardId = reward.id;
+    item.innerHTML = `
+      <div class="reward-item-main">
+        <div class="reward-item-top">
+          <span class="reward-level-badge">${escapeHtml(lang.rewardLevelBadge(reward.levelTarget))}</span>
+          <span class="reward-status-badge ${status}">${escapeHtml(statusLabel)}</span>
+        </div>
+        <div class="reward-item-title">${escapeHtml(reward.title)}</div>
+        ${reward.note ? `<p class="reward-item-note">${escapeHtml(reward.note)}</p>` : ""}
+      </div>
+      <div class="reward-item-actions">
+        <button type="button" class="btn-reward-delete" data-action="delete-reward" data-reward-id="${escapeHtml(reward.id)}">${escapeHtml(lang.rewardDelete)}</button>
+      </div>
+    `;
+    list.append(item);
+  });
+
+  empty.classList.toggle("hidden", sorted.length > 0);
+}
+
+function updateLevelRewardHint() {
+  const hint = document.getElementById("level-reward-hint");
+  if (!hint) return;
+  const lang = t();
+  const total = rewards.length;
+  if (!total) {
+    hint.textContent = lang.rewardHintEmpty;
+    return;
+  }
+  const unlocked = rewards.filter((reward) => reward.levelTarget <= level).length;
+  const ready = rewards.filter((reward) => !reward.claimedAt && reward.levelTarget <= level).length;
+  if (ready > 0) {
+    hint.textContent = lang.rewardHintReady(ready);
+  } else {
+    hint.textContent = lang.rewardHintCount(unlocked, total);
+  }
+}
+
 function animateValuePop(el) {
   if (!el || prefersReducedMotion()) return;
   el.animate(
@@ -486,6 +694,7 @@ function completeTask(id, sourceEl) {
   level = calculateLevel(points);
   recordTaskCompletion();
   const questResult = recordDailyQuestProgress();
+  const newlyUnlockedRewards = claimUnlockedRewards();
   recentlyCompletedTaskId = id;
   saveData();
   render();
@@ -501,6 +710,14 @@ function completeTask(id, sourceEl) {
       spawnXpFloat(window.innerWidth / 2, 140, questResult.bonusAwarded, true);
       spawnConfettiBurst(window.innerWidth / 2, 120);
     }, 180);
+  }
+
+  if (newlyUnlockedRewards.length > 0) {
+    const first = newlyUnlockedRewards[0];
+    setTimeout(() => {
+      showAlarmBanner(t().rewardUnlockedBanner(first.title, first.levelTarget));
+      spawnConfettiBurst(window.innerWidth / 2, window.innerHeight * 0.34);
+    }, questResult.bonusAwarded > 0 ? 520 : 180);
   }
 
   if (level > prevLevel) {
@@ -745,6 +962,19 @@ function applyLanguage() {
     });
     difficultySelect.value = currentValue;
   }
+
+  setText("reward-dialog-title", lang.rewardsTitle);
+  setText("reward-dialog-subtitle", lang.rewardsSubtitle);
+  setText("reward-level-label", lang.rewardLevelLabel);
+  setText("reward-title-label", lang.rewardTitleLabel);
+  setText("reward-add-text", lang.rewardAdd);
+  setText("reward-form-note", lang.rewardNote);
+  setText("reward-list-title", lang.rewardListTitle);
+  setText("reward-empty", lang.rewardEmpty);
+  const rewardTitleInput = document.getElementById("reward-title-input");
+  if (rewardTitleInput) rewardTitleInput.placeholder = lang.rewardTitlePlaceholder;
+  const rewardClose = document.getElementById("reward-dialog-close");
+  if (rewardClose) rewardClose.setAttribute("aria-label", currentLang === "id" ? "Tutup" : "Close");
 }
 
 function render() {
@@ -827,7 +1057,10 @@ function render() {
     xpText.textContent = lang.xpProgress(currentLevelPoints, POINTS_PER_LEVEL, pointsToNextLevel, level + 1);
   }
 
-  taskList.innerHTML = "";
+  updateLevelRewardHint();
+
+  if (taskList) {
+    taskList.innerHTML = "";
 
   tasks.forEach((task) => {
     const item = document.createElement("li");
@@ -900,8 +1133,9 @@ function render() {
     item.append(main, actions);
     taskList.append(item);
   });
+  }
 
-  emptyState.classList.toggle("hidden", tasks.length > 0);
+  if (emptyState) emptyState.classList.toggle("hidden", tasks.length > 0);
 
   lastRenderedPoints = points;
   lastRenderedQuestCount = quest.completedCount;
@@ -995,7 +1229,8 @@ function init() {
   restoreSoundPreference();
   const streakChanged = syncStreak();
   const questChanged = syncDailyQuest();
-  if (streakChanged || questChanged) {
+  const unlockedOnLoad = claimUnlockedRewards();
+  if (streakChanged || questChanged || unlockedOnLoad.length) {
     saveData();
   }
 
@@ -1015,9 +1250,47 @@ function init() {
     themeToggle.addEventListener("click", handleThemeToggle);
   }
 
+  const levelCard = document.getElementById("level-card");
+  if (levelCard) {
+    levelCard.addEventListener("click", openRewardDialog);
+    levelCard.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        openRewardDialog();
+      }
+    });
+  }
+
+  const rewardDialog = document.getElementById("reward-dialog");
+  if (rewardDialog) {
+    rewardDialog.addEventListener("click", (event) => {
+      if (event.target === rewardDialog) closeRewardDialog();
+    });
+  }
+
+  const rewardClose = document.getElementById("reward-dialog-close");
+  if (rewardClose) {
+    rewardClose.addEventListener("click", closeRewardDialog);
+  }
+
+  const rewardForm = document.getElementById("reward-form");
+  if (rewardForm) {
+    rewardForm.addEventListener("submit", handleRewardFormSubmit);
+  }
+
+  const rewardList = document.getElementById("reward-list");
+  if (rewardList) {
+    rewardList.addEventListener("click", (event) => {
+      const btn = event.target.closest("[data-action='delete-reward']");
+      if (!btn) return;
+      deleteReward(btn.dataset.rewardId);
+    });
+  }
+
   applyLanguage();
   updateScheduleFields();
   render();
+  renderRewards();
   startReminderLoop();
   checkDueReminders();
 }

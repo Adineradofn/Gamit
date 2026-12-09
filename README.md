@@ -7,6 +7,7 @@ A simple gamified task management web app (static HTML/CSS/JS).
 - Add tasks in two modes: **Direct** or **Scheduled** (date/time).
 - Task difficulty labels with XP rewards: Quick (+10 XP), Main (+20 XP), Focus (+40 XP).
 - Points and level tracking with an XP progress bar to the next level.
+- Custom level rewards: click the Level box to set your own rewards for any level (saved locally, auto-unlocked when you reach that level).
 - Daily streak tracking based on completing tasks.
 - Daily quest: complete 3 tasks today to claim bonus XP (+30 XP).
 - Scheduled task reminders: asks for browser notification permission and shows an in-app alarm banner/sound when a task is due.

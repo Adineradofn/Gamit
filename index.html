@@ -61,13 +61,14 @@
         <span id="points-label" class="stat-label">Points</span>
         <strong id="points-value" class="stat-value">0</strong>
       </div>
-      <div class="stat-card stat-card-level reveal" style="--delay: 140ms">
+      <div class="stat-card stat-card-level reveal" id="level-card" style="--delay: 140ms" role="button" tabindex="0" aria-haspopup="dialog" aria-controls="reward-dialog">
         <div class="stat-card-top">
           <span class="stat-icon" aria-hidden="true">🏆</span>
           <div>
             <span id="level-label" class="stat-label">Level</span>
             <strong id="level-value" class="stat-value">1</strong>
           </div>
+          <span class="level-card-chevron" aria-hidden="true">›</span>
         </div>
         <div class="xp-wrap" aria-label="Progress to next level">
           <div class="xp-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
@@ -77,6 +78,7 @@
           </div>
           <p id="xp-text" class="xp-text">0/100 XP • 100 points to level 2</p>
         </div>
+        <p id="level-reward-hint" class="level-reward-hint">🎁 Tap to set level rewards</p>
       </div>
       <div class="stat-card stat-card-streak reveal" style="--delay: 210ms">
         <span class="stat-icon" aria-hidden="true">🔥</span>
@@ -175,6 +177,48 @@
       </p>
     </section>
   </main>
+
+  <dialog id="reward-dialog" class="reward-dialog" aria-labelledby="reward-dialog-title">
+    <div class="reward-dialog-inner">
+      <div class="reward-dialog-head">
+        <div class="reward-dialog-title-wrap">
+          <span class="quest-icon" aria-hidden="true">🎁</span>
+          <div>
+            <h2 id="reward-dialog-title" class="reward-dialog-title">Level rewards</h2>
+            <p id="reward-dialog-subtitle" class="reward-dialog-subtitle">Set your own reward for any level you choose.</p>
+          </div>
+        </div>
+        <button type="button" id="reward-dialog-close" class="icon-btn" aria-label="Close">
+          <span aria-hidden="true">✕</span>
+        </button>
+      </div>
+
+      <form id="reward-form" class="reward-form">
+        <label class="field reward-field-level">
+          <span id="reward-level-label">At level</span>
+          <input id="reward-level-input" type="number" min="1" step="1" inputmode="numeric" required />
+        </label>
+        <label class="field reward-field-title">
+          <span id="reward-title-label">Reward</span>
+          <input id="reward-title-input" type="text" maxlength="60" placeholder="e.g. Buy myself a meal" required />
+        </label>
+        <button type="submit" id="reward-add-btn" class="btn-primary btn-reward-add">
+          <span class="btn-primary-icon" aria-hidden="true">＋</span>
+          <span id="reward-add-text" class="btn-primary-text">Add reward</span>
+        </button>
+      </form>
+      <p id="reward-form-note" class="schedule-note reward-form-note">Tip: tap the Level box anytime to manage rewards. Rewards you set are personal goals.</p>
+
+      <div class="reward-list-wrap">
+        <div class="reward-list-head">
+          <h3 id="reward-list-title" class="reward-list-title">Your rewards</h3>
+          <span id="reward-list-count" class="reward-list-count">0</span>
+        </div>
+        <ul id="reward-list" class="reward-list"></ul>
+        <p id="reward-empty" class="reward-empty">No rewards yet. Add one for any level you want.</p>
+      </div>
+    </div>
+  </dialog>
 
   <script src="./src/app.js"></script>
 </body>
