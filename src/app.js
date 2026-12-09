@@ -1,4 +1,4 @@
-const STORAGE_KEY = "gamit-data";
+﻿const STORAGE_KEY = "gamit-data";
 const SOUND_PREF_KEY = "gamit-sound-enabled";
 const LANG_KEY = "gamit-lang";
 const POINTS_PER_LEVEL = 100;
@@ -115,6 +115,16 @@ let soundEnabled = false;
 let audioContext = null;
 let reminderIntervalId = null;
 let currentLang = "en";
+
+let lastRenderedPoints = null;
+let lastRenderedQuestCount = null;
+let lastRenderedLevel = null;
+let recentlyAddedTaskId = null;
+let recentlyCompletedTaskId = null;
+
+function prefersReducedMotion() {
+  return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
 
 function t() {
   return I18N[currentLang] || I18N.en;
@@ -331,6 +341,66 @@ function formatScheduledAt(isoString) {
   }).format(date);
 }
 
+function spawnXpFloat(x, y, amount, isBonus) {
+  if (prefersReducedMotion()) return;
+  const layer = document.getElementById("fx-layer");
+  if (!layer) return;
+  const el = document.createElement("span");
+  el.className = "xp-float" + (isBonus ? " bonus" : "");
+  el.textContent = `+${amount} XP`;
+  el.style.left = `${x}px`;
+  el.style.top = `${y}px`;
+  layer.appendChild(el);
+  el.addEventListener("animationend", () => el.remove(), { once: true });
+}
+
+function spawnConfettiBurst(originX, originY) {
+  if (prefersReducedMotion()) return;
+  const layer = document.getElementById("fx-layer");
+  if (!layer) return;
+  const colors = ["#6c5ce7", "#ffb703", "#2ecc71", "#ff6b6b", "#00c2a8", "#ff8bd2", "#74b9ff"];
+  const count = 26;
+  for (let i = 0; i < count; i += 1) {
+    const piece = document.createElement("span");
+    piece.className = "confetti-piece";
+    const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.6;
+    const distance = 40 + Math.random() * 80;
+    const drift = Math.cos(angle) * distance;
+    const drop = 180 + Math.random() * 220 + Math.sin(angle) * 40;
+    piece.style.left = `${originX + (Math.random() - 0.5) * 30}px`;
+    piece.style.top = `${originY + (Math.random() - 0.5) * 10}px`;
+    piece.style.background = colors[i % colors.length];
+    piece.style.setProperty("--drift", `${drift}px`);
+    piece.style.setProperty("--drop", `${drop}px`);
+    piece.style.setProperty("--spin", `${(Math.random() - 0.5) * 720}deg`);
+    piece.style.setProperty("--dur", `${1100 + Math.random() * 700}ms`);
+    piece.style.setProperty("--delay", `${Math.random() * 120}ms`);
+    piece.style.width = `${8 + Math.random() * 6}px`;
+    piece.style.height = `${10 + Math.random() * 8}px`;
+    layer.appendChild(piece);
+    piece.addEventListener("animationend", () => piece.remove(), { once: true });
+  }
+}
+
+function pulseElement(el) {
+  if (!el || prefersReducedMotion()) return;
+  el.classList.remove("pulse");
+  void el.offsetWidth;
+  el.classList.add("pulse");
+}
+
+function animateValuePop(el) {
+  if (!el || prefersReducedMotion()) return;
+  el.animate(
+    [
+      { transform: "scale(1)" },
+      { transform: "scale(1.18)" },
+      { transform: "scale(1)" },
+    ],
+    { duration: 320, easing: "cubic-bezier(0.34, 1.56, 0.64, 1)" }
+  );
+}
+
 function addTask(title, scheduledAt, difficulty) {
   const trimmedTitle = title.trim();
   if (!trimmedTitle) return;
@@ -345,31 +415,69 @@ function addTask(title, scheduledAt, difficulty) {
   };
 
   tasks.unshift(newTask);
+  recentlyAddedTaskId = newTask.id;
   saveData();
   render();
   checkDueReminders();
 }
 
-function completeTask(id) {
+function completeTask(id, sourceEl) {
   const task = tasks.find((item) => item.id === id);
   if (!task || task.completed) return;
 
+  const prevLevel = level;
+  const gainedXp = getTaskXp(task);
   task.completed = true;
-  points += getTaskXp(task);
+  points += gainedXp;
   level = calculateLevel(points);
   recordTaskCompletion();
   const questResult = recordDailyQuestProgress();
+  recentlyCompletedTaskId = id;
   saveData();
   render();
+
+  const origin = sourceEl ? sourceEl.getBoundingClientRect() : null;
+  const originX = origin ? origin.left + origin.width / 2 : window.innerWidth / 2;
+  const originY = origin ? origin.top : window.innerHeight / 2;
+  spawnXpFloat(originX, originY, gainedXp, false);
+
   if (questResult.bonusAwarded > 0) {
     showAlarmBanner(t().dailyQuestDone);
+    setTimeout(() => {
+      spawnXpFloat(window.innerWidth / 2, 140, questResult.bonusAwarded, true);
+      spawnConfettiBurst(window.innerWidth / 2, 120);
+    }, 180);
+  }
+
+  if (level > prevLevel) {
+    setTimeout(() => spawnConfettiBurst(window.innerWidth / 2, window.innerHeight * 0.28), 80);
   }
 }
 
 function deleteTask(id) {
-  tasks = tasks.filter((item) => item.id !== id);
-  saveData();
-  render();
+  const taskList = document.getElementById("task-list");
+  const item = taskList ? taskList.querySelector(`[data-task-id="${id}"]`) : null;
+  const commitDelete = () => {
+    tasks = tasks.filter((task) => task.id !== id);
+    saveData();
+    render();
+  };
+
+  if (item && !prefersReducedMotion()) {
+    item.classList.add("is-leaving");
+    const done = () => {
+      item.removeEventListener("transitionend", onEnd);
+      commitDelete();
+    };
+    const onEnd = (event) => {
+      if (event.propertyName === "max-height") done();
+    };
+    item.addEventListener("transitionend", onEnd);
+    setTimeout(done, 280);
+    return;
+  }
+
+  commitDelete();
 }
 
 function getAudioContextConstructor() {
@@ -449,6 +557,11 @@ function showAlarmBanner(message) {
   if (!banner) return;
   banner.textContent = message;
   banner.classList.remove("hidden");
+  if (!prefersReducedMotion()) {
+    banner.style.animation = "none";
+    void banner.offsetHeight;
+    banner.style.animation = "";
+  }
 }
 
 async function requestNotificationPermission() {
@@ -546,9 +659,19 @@ function applyLanguage() {
   setText("date-label", lang.date);
   setText("time-label", lang.time);
   setText("schedule-note", lang.scheduleNote);
-  setText("submit-task", lang.add);
+  const submitBtn = document.getElementById("submit-task");
+  if (submitBtn) {
+    const textEl = submitBtn.querySelector(".btn-primary-text");
+    if (textEl) textEl.textContent = lang.add;
+    else submitBtn.textContent = lang.add;
+  }
   setText("task-list-title", lang.taskList);
-  setText("empty-state", lang.empty);
+  const emptyEl = document.getElementById("empty-state");
+  if (emptyEl) {
+    const emptyText = emptyEl.querySelector(".empty-text");
+    if (emptyText) emptyText.textContent = lang.empty;
+    else emptyEl.textContent = lang.empty;
+  }
 
   const titleInput = document.getElementById("task-title");
   if (titleInput) titleInput.placeholder = lang.taskPlaceholder;
@@ -578,15 +701,24 @@ function render() {
   const dailyQuestTitle = document.getElementById("daily-quest-title");
   const dailyQuestProgress = document.getElementById("daily-quest-progress");
   const dailyQuestFill = document.getElementById("daily-quest-fill");
-  const dailyQuestText = document.getElementById("daily-quest-text");
   const xpFill = document.getElementById("xp-fill");
   const xpText = document.getElementById("xp-text");
   const taskList = document.getElementById("task-list");
   const emptyState = document.getElementById("empty-state");
   const lang = t();
 
-  pointsValue.textContent = String(points);
-  levelValue.textContent = String(level);
+  if (pointsValue) {
+    pointsValue.textContent = String(points);
+    if (lastRenderedPoints !== null && points !== lastRenderedPoints) {
+      animateValuePop(pointsValue);
+    }
+  }
+  if (levelValue) {
+    levelValue.textContent = String(level);
+    if (lastRenderedLevel !== null && level !== lastRenderedLevel) {
+      animateValuePop(levelValue);
+    }
+  }
 
   const effectiveStreak = getEffectiveStreak();
   if (streakValue) {
@@ -610,7 +742,11 @@ function render() {
     dailyQuestFill.style.width = `${questProgressPercent}%`;
     const questBar = dailyQuestFill.parentElement;
     if (questBar) questBar.setAttribute("aria-valuenow", String(Math.round(questProgressPercent)));
+    if (lastRenderedQuestCount !== null && quest.completedCount > lastRenderedQuestCount) {
+      pulseElement(questBar);
+    }
   }
+  const dailyQuestText = document.getElementById("daily-quest-text");
   if (dailyQuestText) {
     if (quest.claimed) {
       dailyQuestText.textContent = `${lang.dailyQuestReward(DAILY_QUEST_BONUS_XP)} • ${lang.dailyQuestClaimed}`;
@@ -628,6 +764,9 @@ function render() {
     const progressBar = xpFill.parentElement;
     if (progressBar) {
       progressBar.setAttribute("aria-valuenow", String(Math.round(progressPercent)));
+      if (lastRenderedPoints !== null && points > lastRenderedPoints) {
+        pulseElement(progressBar);
+      }
     }
   }
   if (xpText) {
@@ -639,6 +778,13 @@ function render() {
   tasks.forEach((task) => {
     const item = document.createElement("li");
     item.className = "task-item";
+    item.dataset.taskId = task.id;
+    if (task.id === recentlyAddedTaskId) {
+      item.classList.add("is-entering");
+    }
+    if (task.id === recentlyCompletedTaskId) {
+      item.classList.add("just-completed");
+    }
 
     const main = document.createElement("div");
     main.className = "task-main";
@@ -689,7 +835,7 @@ function render() {
     completeButton.className = "btn-complete";
     completeButton.textContent = task.completed ? lang.done : lang.complete;
     completeButton.disabled = task.completed;
-    completeButton.addEventListener("click", () => completeTask(task.id));
+    completeButton.addEventListener("click", () => completeTask(task.id, completeButton));
 
     const deleteButton = document.createElement("button");
     deleteButton.className = "btn-delete";
@@ -702,6 +848,12 @@ function render() {
   });
 
   emptyState.classList.toggle("hidden", tasks.length > 0);
+
+  lastRenderedPoints = points;
+  lastRenderedQuestCount = quest.completedCount;
+  lastRenderedLevel = level;
+  recentlyAddedTaskId = null;
+  recentlyCompletedTaskId = null;
 }
 
 function updateScheduleFields() {
@@ -811,3 +963,4 @@ function init() {
 }
 
 document.addEventListener("DOMContentLoaded", init);
+

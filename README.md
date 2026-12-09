@@ -1,17 +1,19 @@
-# Gamit
+﻿# Gamit
 
-A simple gamified task management web app.
+A simple gamified task management web app (static HTML/CSS/JS).
 
 ## Features
 
-- Add tasks in two modes: direct or scheduled (date/time).
-- Task difficulty labels with XP values: Quick (+10 XP), Main (+20 XP), Focus (+40 XP).
+- Add tasks in two modes: **Direct** or **Scheduled** (date/time).
+- Task difficulty labels with XP rewards: Quick (+10 XP), Main (+20 XP), Focus (+40 XP).
 - Points and level tracking with an XP progress bar to the next level.
 - Daily streak tracking based on completing tasks.
-- Daily quest (complete 3 tasks today) with bonus XP on completion.
-- Scheduled task reminders: browser notification permission request and in-app alarm sound/banner when due.
-- Language switch (English / Bahasa Indonesia).
-- Task and progress data saved in browser `localStorage`.
+- Daily quest: complete 3 tasks today to claim bonus XP (+30 XP).
+- Scheduled task reminders: asks for browser notification permission and shows an in-app alarm banner/sound when a task is due.
+- Language switch (English / Bahasa Indonesia) with saved preference.
+- Playful arcade UI refresh: decorative background, richer stat/quest cards, and micro-interactions (staggered reveal, task enter/complete/delete animations, XP float, progress pulse, confetti on level-up/quest bonus).
+- Motion respects `prefers-reduced-motion`.
+- Task and progress data persisted in browser `localStorage`.
 - Simple in-memory task API example in `api/tasks.js` (list/add/complete, streak and daily quest helpers).
 
 ## Project Structure
@@ -20,14 +22,14 @@ A simple gamified task management web app.
 .
 ├── AGENTS.md          # Workspace workflow rules
 ├── FUNCTIONS.md       # Root folder index
-├── index.html         # Web app entry point
+├── index.html         # Web app entry point (UI structure, fonts, FX/background layers)
 ├── api/
 │   ├── FUNCTIONS.md   # API folder index
 │   └── tasks.js       # Simple in-memory task handler/example endpoint
 └── src/
     ├── FUNCTIONS.md   # Source folder index
-    ├── app.js         # App state, UI rendering, reminders, language, gamification logic
-    └── styles.css     # App styles
+    ├── app.js         # App state, rendering, reminders, i18n, gamification, animation hooks
+    └── styles.css     # Design system, layout, components, motion/reduced-motion styles
 ```
 
 ## Run Locally

@@ -1,17 +1,28 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Gamit - Task Manager</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./src/styles.css" />
 </head>
 <body>
+  <div class="bg-shapes" aria-hidden="true">
+    <span class="blob blob-a"></span>
+    <span class="blob blob-b"></span>
+    <span class="blob blob-c"></span>
+  </div>
+  <div id="fx-layer" class="fx-layer" aria-hidden="true"></div>
+
   <main class="app">
-    <header class="app-header">
+    <header class="app-header reveal" style="--delay: 0ms">
       <div class="header-top">
-        <div>
-          <h1>Gamit</h1>
+        <div class="brand-block">
+          <p class="eyebrow">⚡ Level up your day</p>
+          <h1><span class="brand-icon">🎮</span> Gamit</h1>
           <p id="app-subtitle" class="subtitle">Simple Gamified Task Management</p>
         </div>
         <label class="lang-switch" for="language-select">
@@ -25,50 +36,68 @@
     </header>
 
     <section class="stats" aria-label="Player stats">
-      <div class="stat-card">
+      <div class="stat-card reveal" style="--delay: 70ms">
+        <span class="stat-icon" aria-hidden="true">💎</span>
         <span id="points-label" class="stat-label">Points</span>
         <strong id="points-value" class="stat-value">0</strong>
       </div>
-      <div class="stat-card stat-card-level">
-        <span id="level-label" class="stat-label">Level</span>
-        <strong id="level-value" class="stat-value">1</strong>
+      <div class="stat-card stat-card-level reveal" style="--delay: 140ms">
+        <div class="stat-card-top">
+          <span class="stat-icon" aria-hidden="true">🏆</span>
+          <div>
+            <span id="level-label" class="stat-label">Level</span>
+            <strong id="level-value" class="stat-value">1</strong>
+          </div>
+        </div>
         <div class="xp-wrap" aria-label="Progress to next level">
           <div class="xp-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-            <div id="xp-fill" class="xp-fill"></div>
+            <div id="xp-fill" class="xp-fill">
+              <span class="xp-fill-glow"></span>
+            </div>
           </div>
           <p id="xp-text" class="xp-text">0/100 XP • 100 points to level 2</p>
         </div>
       </div>
-      <div class="stat-card stat-card-streak">
+      <div class="stat-card stat-card-streak reveal" style="--delay: 210ms">
+        <span class="stat-icon" aria-hidden="true">🔥</span>
         <span id="streak-label" class="stat-label">Streak</span>
         <strong id="streak-value" class="stat-value">0 days</strong>
         <p id="streak-text" class="streak-text">Complete a task today to start your streak.</p>
       </div>
     </section>
 
-    <section class="daily-quest" aria-label="Daily quest">
+    <section class="daily-quest reveal" aria-label="Daily quest" style="--delay: 280ms">
       <div class="daily-quest-head">
-        <span id="daily-quest-label" class="stat-label">Daily Quest</span>
+        <div class="daily-quest-title-wrap">
+          <span class="quest-icon" aria-hidden="true">🎯</span>
+          <div>
+            <span id="daily-quest-label" class="stat-label">Daily Quest</span>
+            <p id="daily-quest-title" class="daily-quest-title">Complete 3 tasks today</p>
+          </div>
+        </div>
         <strong id="daily-quest-progress" class="daily-quest-progress">0/3 completed</strong>
       </div>
-      <p id="daily-quest-title" class="daily-quest-title">Complete 3 tasks today</p>
       <div class="xp-bar quest-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-        <div id="daily-quest-fill" class="xp-fill quest-fill"></div>
+        <div id="daily-quest-fill" class="xp-fill quest-fill">
+          <span class="xp-fill-glow"></span>
+        </div>
       </div>
       <p id="daily-quest-text" class="xp-text daily-quest-text">Bonus: +30 XP • 3 more to claim bonus.</p>
     </section>
 
     <div id="alarm-banner" class="alarm-banner hidden" role="status" aria-live="polite"></div>
 
-    <section class="task-input" aria-label="Add task">
+    <section class="task-input reveal" aria-label="Add task" style="--delay: 350ms">
       <form id="task-form" class="task-form">
-        <input
-          id="task-title"
-          type="text"
-          placeholder="Write a new task..."
-          maxlength="80"
-          required
-        />
+        <div class="input-shell">
+          <input
+            id="task-title"
+            type="text"
+            placeholder="Write a new task..."
+            maxlength="80"
+            required
+          />
+        </div>
 
         <div class="task-meta-inputs">
           <label class="field">
@@ -107,14 +136,23 @@
           <p id="schedule-note" class="schedule-note">When you add a scheduled task, the browser will ask for notification permission for reminders.</p>
         </div>
 
-        <button type="submit" id="submit-task">Add</button>
+        <button type="submit" id="submit-task" class="btn-primary">
+          <span class="btn-primary-icon" aria-hidden="true">＋</span>
+          <span class="btn-primary-text">Add</span>
+        </button>
       </form>
     </section>
 
-    <section class="task-list-section" aria-label="Task list">
-      <h2 id="task-list-title">Task List</h2>
+    <section class="task-list-section reveal" aria-label="Task list" style="--delay: 420ms">
+      <div class="section-head">
+        <h2 id="task-list-title">Task List</h2>
+        <p class="section-sub">Small wins, big streaks.</p>
+      </div>
       <ul id="task-list" class="task-list"></ul>
-      <p id="empty-state" class="empty-state">No tasks yet. Add your first task!</p>
+      <p id="empty-state" class="empty-state">
+        <span class="empty-mascot" aria-hidden="true">🌱</span>
+        <span class="empty-text">No tasks yet. Add your first task!</span>
+      </p>
     </section>
   </main>
 
