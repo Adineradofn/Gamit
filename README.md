@@ -1,5 +1,9 @@
 ﻿# Gamit
 
+<p align="center">
+  <img src="src/icon.svg" alt="Gamit icon" width="128" />
+</p>
+
 Gamit is a lightweight, gamified task management web app built with static HTML, CSS, and JavaScript (no build step). It helps you capture daily tasks, schedule them, and stay motivated by earning XP, leveling up, keeping a streak, and setting your own level rewards—all stored locally in your browser.
 
 ## Table of Contents
